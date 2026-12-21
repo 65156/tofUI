@@ -615,6 +615,16 @@ Releasing state lock. This may take a few moments...
         self.assertIn("Outputs (4 items)", html)
         self.assertIn("data-autoload>", html)
 
+    def test_failed_apply_errors_are_readable(self):
+        plain = "Error: creating DB: no such group\n\n  with aws_db_instance.main,\n  on db.tf line 12, in resource \"aws_db_instance\" \"main\":\n"
+        boxed = "╷\n" + "".join(f"│ {line}\n" for line in plain.splitlines()) + "╵\n"
+        for log in (plain, boxed):
+            html = self._run_cli("--apply-mode", "--terraform-exit-code", "1", "--stdout-tf-log", "-", stdin=log)
+            self.assertIn("Errors (1)", html)
+            self.assertIn("creating DB: no such group</span>", html)
+            self.assertNotIn("ApplyError(", html)
+        self.assertIn("db.tf:12", html)  # boxed output also carries the location
+
     def test_outputs_in_no_changes_report(self):
         plan = self._write("p.json", json.dumps({
             "planned_values": {"outputs": {

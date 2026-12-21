@@ -1325,6 +1325,7 @@ class HTMLGenerator:
     <style>
         {self._get_theme_vars_css("error" if apply_result.result == ApplyResult.FAILED else "apply")}
         {self._get_embedded_css()}
+        {self._get_error_specific_css()}
         {self._get_apply_specific_css()}
     </style>
     {f'<script>{theme_script}</script>' if theme_script else ''}
@@ -1373,8 +1374,12 @@ class HTMLGenerator:
             content += self._generate_resource_operations_section(apply_result.resource_operations)
         
         # Add errors section if there are errors
-        if apply_result.errors:
-            content += self._generate_apply_errors_section(apply_result.errors)
+        if apply_result.errors or apply_result.exit_code == 1:
+            # Same extractor as plan errors: it handles boxed output and keeps the detail
+            errors = self._extract_errors_from_text(clean_terraform_logs(apply_result.raw_log))
+            content += self._generate_errors_section(errors or [
+                {'message': e.error_message, 'detail': ''} for e in apply_result.errors
+            ])
         
         content += self._generate_outputs_section(apply_result.outputs, {})
         
@@ -1490,43 +1495,6 @@ class HTMLGenerator:
                 </div>
                 <div class="group-resources">
                     {operations_html}
-                </div>
-            </div>
-        </div>
-        """
-    
-    def _generate_apply_errors_section(self, errors) -> str:
-        """Generate the errors section for apply reports — matches error-card style."""
-        if not errors:
-            return ""
-        
-        errors_html = ""
-        for i, error in enumerate(errors):
-            error_message = html.escape(error.message) if hasattr(error, 'message') else html.escape(str(error))
-            error_details = html.escape(error.details) if hasattr(error, 'details') and error.details else ""
-            
-            detail_html = ""
-            if error_details:
-                detail_html = f'<pre class="error-card__trace">{error_details}</pre>'
-            
-            errors_html += f"""
-            <div class="error-card">
-                <div class="error-card__header">
-                    <span class="error-card__index">E{i+1}</span>
-                    <span class="error-card__message">{error_message}</span>
-                </div>
-                {detail_html}
-            </div>
-            """
-        
-        return f"""
-        <div class="resource-groups">
-            <div class="resource-group" data-resource-type="errors">
-                <div class="group-header">
-                    <h3>Errors ({len(errors)})</h3>
-                </div>
-                <div class="group-resources">
-                    {errors_html}
                 </div>
             </div>
         </div>

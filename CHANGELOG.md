@@ -15,6 +15,7 @@
 - Error reports without a log file replaced the error output with "Log file not found".
 - Apply reports read from stdin (`--stdout-tf-log -`) had no log.
 - Outputs unknown until apply showed a blank value.
+- Failed-apply reports printed a raw Python object instead of the error, and missed errors in boxed (`│`) output.
 - Output-only plans said "No changes".
 - `<`, `>` and `&` in values were escaped twice.
 

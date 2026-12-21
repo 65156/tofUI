@@ -7,6 +7,7 @@ Detailed usage beyond the basic workflow in the [README](README.md).
 - [Has changes](https://65156.github.io/tofUI/has-changes-example.html) — 21 resources across AWS, Kubernetes, GCP & Helm with creates, deletes, updates, and replacements, plus search/filter and the auto-loaded terraform log
 - [Has errors](https://65156.github.io/tofUI/has-errors-example.html) — a plan that failed with errors
 - [No changes](https://65156.github.io/tofUI/no-changes-example.html) — infrastructure already up to date
+- [Theme gallery](https://65156.github.io/tofUI/theme-gallery-example.html) — every theme and result (changes, no changes, errors, applies) with dummy data; rebuild with `python scripts/build_theme_gallery.py`
 
 ## Generating the plan JSON
 
