@@ -7,7 +7,7 @@
 - `auto` in light mode, including the Maze embed preset, now uses `light` instead of the cream palette.
 - The header and result banner are rounded cards that match the resource rows.
 - Errors are one line each, the same size as output rows. The full detail is in the log below.
-- Apply reports: resource operations are the same size as output rows.
+- Apply reports: resource operations are plain lines, the same size as output rows, showing action, status and time. Changes that did not complete in a failed apply now say "failed" instead of "running".
 
 ### Added
 - GitHub Action (`action.yml`): builds a report and uploads it as a workflow artifact that opens in the browser.

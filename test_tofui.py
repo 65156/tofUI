@@ -711,8 +711,25 @@ class LeftBarTests(unittest.TestCase):
 
         for css in (HTMLGenerator()._get_apply_specific_css(), HTMLGenerator()._get_error_specific_css()):
             self.assertNotIn("border-left", css)
-        for name in ("create", "update", "delete", "replace", "read"):
-            self.assertNotIn(f'class="resource-change {name} ', page)
+        self.assertNotIn("resource-change", page)
+
+    def test_operation_rows_show_action_status_and_time(self):
+        from tofui.apply_parser import TerraformApplyParser
+
+        log = (
+            "aws_v.net: Refreshing state... [id=v]\n"
+            "aws_a.new: Creating...\naws_a.new: Creation complete after 1m5s [id=a]\n"
+            "aws_b.bad: Creating...\n\nError: it broke\n"
+        )
+        result = TerraformApplyParser().parse_apply_log(log, 1)
+        page = HTMLGenerator()._generate_resource_operations_section(result.resource_operations, failed=True)
+        cells = [re.sub(r"<[^>]+>|\s+", " ", row.split(">", 1)[1]).split() for row in page.split('<div class="operation-row"')[1:]]
+        self.assertEqual(cells, [
+            ["aws_v.net", "refreshing", "done"],
+            ["aws_a.new", "created", "done", "1m", "5s"],
+            ["aws_b.bad", "creating", "failed"],
+        ])
+        self.assertNotIn("toggle", page)
 
 
 class ExampleSetupTests(unittest.TestCase):

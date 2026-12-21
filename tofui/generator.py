@@ -1270,7 +1270,9 @@ class HTMLGenerator:
         
         # Add resource operations section if there are operations
         if apply_result.resource_operations:
-            content += self._generate_resource_operations_section(apply_result.resource_operations)
+            content += self._generate_resource_operations_section(
+                apply_result.resource_operations, failed=apply_result.result == ApplyResult.FAILED
+            )
         
         # Add errors section if there are errors
         if apply_result.errors or apply_result.exit_code == 1:
@@ -1347,45 +1349,40 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_resource_operations_section(self, resource_operations) -> str:
-        """Generate the resource operations section"""
+    def _generate_resource_operations_section(self, resource_operations, failed: bool = False) -> str:
+        """One plain line per operation: address, action, status, time.
+
+        failed: the apply failed, so a change that never completed failed too.
+        """
         if not resource_operations:
             return ""
-        
+
         operations_html = ""
         for op in resource_operations:
-            # Determine status label (text only, no emoji)
-            status_labels = {
-                "completed":   "done",
-                "in_progress": "running",
-                "failed":      "failed",
-            }
-            status_label = status_labels.get(op.status, op.status)
-            status_class = op.status if op.status in status_labels else "unknown"
-            
-            duration_html = ""
+            action = op.action.value
+            if op.status == "completed" or action in ("refreshing", "reading"):
+                status_class, status = "completed", "done"
+            elif op.status == "failed" or failed:
+                status_class, status = "failed", "failed"
+            else:
+                status_class, status = "in_progress", "unfinished"
+
+            duration = ""
             if op.duration:
-                duration_html = f"<span class='operation-duration'>({op.duration})</span>"
-            
+                minutes, seconds = divmod(int(op.duration.total_seconds()), 60)
+                hours, minutes = divmod(minutes, 60)
+                duration = " ".join(f"{n}{unit}" for n, unit in ((hours, "h"), (minutes, "m"), (seconds, "s")) if n)
+
+            address = html.escape(op.resource_address)
             operations_html += f"""
-            <div class="resource-change {op.action.value} collapsed" data-action="{op.action.value}" data-address="{html.escape(op.resource_address)}">
-                <div class="resource-header" onclick="toggleResource(this)">
-                    <span class="resource-address">{html.escape(op.resource_address)}</span>
-                    <span class="action-label">{op.action.value}</span>
-                    <span class="status-badge status-badge--{status_class}">{status_label}</span>
-                    {duration_html}
-                    <span class="toggle-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
-                </div>
-                <div class="resource-details">
-                    <div class="operation-details">
-                        <p><strong>Action:</strong> {op.action.value}</p>
-                        <p><strong>Status:</strong> {op.status}</p>
-                        {f"<p><strong>Duration:</strong> {op.duration}</p>" if op.duration else ""}
-                    </div>
-                </div>
+            <div class="operation-row" data-address="{address}">
+                <span class="resource-address" title="{address}">{address}</span>
+                <span class="operation-action">{action}</span>
+                <span class="operation-status"><span class="status-badge status-badge--{status_class}">{status}</span></span>
+                <span class="operation-duration">{duration}</span>
             </div>
             """
-        
+
         return f"""
         <div class="resource-groups">
             <div class="resource-group" data-resource-type="operations">
@@ -1427,33 +1424,36 @@ class HTMLGenerator:
     def _get_apply_specific_css(self) -> str:
         """Get CSS specific to apply reports"""
         return """
-        /* Labels stay inside the 36px row height used by outputs and errors */
-        .action-label, .status-badge {
+        /* Same size as output and error rows; fixed columns keep the labels aligned */
+        .operation-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 36px;
+            padding: 0.45rem 0.7rem;
+            margin-bottom: 0.3rem;
+            background: var(--bg-muted);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+        .operation-action, .operation-status, .operation-duration {
             flex-shrink: 0;
             font-size: 0.7rem;
             line-height: 1rem;
-            padding: 0 0.4rem;
-            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
         }
-        .action-label { color: var(--text-secondary); }
-        .status-badge { font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace; }
+        .operation-action   { width: 4.5rem; }
+        .operation-status   { width: 5rem; }
+        .operation-duration { width: 3.5rem; text-align: right; }
+
+        .status-badge {
+            padding: 0.1rem 0.4rem;
+            border-radius: var(--radius-sm);
+            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
+        }
         .status-badge--completed  { background: var(--diff-add-bg); color: var(--diff-add-fg); }
         .status-badge--failed     { background: var(--diff-del-bg); color: var(--diff-del-fg); }
         .status-badge--in_progress{ background: var(--diff-mod-bg); color: var(--diff-mod-fg); }
-        .status-badge--unknown    { background: var(--bg-muted);    color: var(--text-muted); }
-        
-        .operation-duration {
-            flex-shrink: 0;
-            font-size: 0.7rem;
-            line-height: 1rem;
-            color: var(--text-muted);
-        }
-        
-        .operation-details {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.8rem;
-            padding: 0.5rem 0.7rem;
-        }
         
         .timing-section {
             padding: 1.5rem 2rem;
