@@ -24,6 +24,10 @@
 - Output-only plans said "No changes".
 - `<`, `>` and `&` in values were escaped twice.
 
+### Removed
+- The standalone example reports; the theme gallery replaces them.
+- The `display.expand_all_default` config key, which never had any effect.
+
 ## 2.0.0 — Maze UI Integration & Modernization Release
 
 ### Breaking changes

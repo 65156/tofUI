@@ -1,101 +1,36 @@
 # tofUI Examples
 
-Detailed usage beyond the basic workflow in the [README](README.md).
+`tofui --help` lists every option. Plan JSON format 1.x is supported.
 
-## Live example reports
+## Reports
 
-- [Has changes](https://65156.github.io/tofUI/has-changes-example.html) — 21 resources across AWS, Kubernetes, GCP & Helm with creates, deletes, updates, and replacements, plus search/filter and the auto-loaded terraform log
-- [Has errors](https://65156.github.io/tofUI/has-errors-example.html) — a plan that failed with errors
-- [No changes](https://65156.github.io/tofUI/no-changes-example.html) — infrastructure already up to date
-- [Theme gallery](https://65156.github.io/tofUI/theme-gallery-example.html) — every theme and result (changes, no changes, errors, applies) with dummy data; rebuild with `python scripts/build_theme_gallery.py`
-
-## Generating the plan JSON
+`--build-name` is required and names the output file. Use a unique one in CI
+(such as `build-$BUILD_NUMBER`) so reports don't overwrite each other.
 
 ```bash
-# OpenTofu
-tofu plan -out=plan.tfplan
-tofu show -json plan.tfplan > plan.json
+# Plan with changes
+tofui plan.json --build-name my-plan --stdout-tf-log plan.log
 
-# Terraform
-terraform plan -out=plan.tfplan
-terraform show -json plan.tfplan > plan.json
+# No changes (the plan JSON is optional; it supplies the outputs)
+tofui plan.json --build-name my-plan --terraform-exit-code 0
+
+# Failed plan (error text on stdin)
+tofui --build-name my-plan --terraform-exit-code 1 < plan.log
+
+# Apply
+tofui --build-name my-apply --apply-mode --terraform-exit-code 0 --stdout-tf-log apply.log
 ```
 
-## Basic usage
+Also useful: `--display-name` (title), `--build-url` (footer link), `--theme` and
+`--config` (see [CONFIGURATION.md](CONFIGURATION.md)).
 
-```bash
-# Minimal — --build-name is required and sets the output filename (my-plan.html)
-tofui plan.json --build-name my-plan
+### Logs
 
-# Custom title shown at the top of the report
-tofui plan.json --build-name my-plan --display-name "Production Deploy"
+`--stdout-tf-log` attaches the log (`-` reads stdin). It is trimmed to start at the
+plan; apply and failure logs drop init/refresh lines.
 
-# With a configuration file
-tofui plan.json --build-name my-plan --config tofui-config.json
-
-# Verbose output
-tofui plan.json --build-name my-plan --verbose
-```
-
-## S3 upload
-
-```bash
-# Upload to an S3 bucket
-tofui plan.json --build-name prod --s3-bucket my-terraform-reports
-
-# With a key prefix and region
-tofui plan.json --build-name prod \
-  --s3-bucket my-terraform-reports \
-  --s3-prefix reports/production/ \
-  --s3-region us-west-2
-```
-
-## GitHub Pages upload
-
-```bash
-# Upload to a repo's gh-pages branch
-tofui plan.json --build-name production \
-  --github-repo owner/terraform-reports \
-  --folder aws_us_east_2
-
-# Token via environment variable (recommended)
-export GITHUB_TOKEN="ghp_xxxxxxxxxxxx"
-tofui plan.json --build-name staging \
-  --github-repo owner/terraform-reports \
-  --folder release-v2.1
-
-# GitHub Enterprise
-tofui plan.json --build-name production \
-  --github-repo owner/terraform-reports \
-  --github-enterprise-url https://github.example.com \
-  --github-branch gh-pages
-```
-
-## CI/CD pipelines
-
-Use a dynamic `--build-name` (e.g. `${BUILD_ID}`) so reports don't overwrite each other.
-
-```bash
-# With S3
-tofui plan.json \
-  --build-name "build-${BUILD_NUMBER}" \
-  --s3-bucket company-terraform-reports \
-  --s3-prefix builds/ \
-  --build-url "https://ci.example.com/job/123" \
-  --verbose
-
-# With GitHub Pages
-tofui plan.json \
-  --build-name "${CI_JOB_NAME}-${BUILD_NUMBER}" \
-  --github-repo company/terraform-reports \
-  --folder "build-$(date +%Y-%m-%d)" \
-  --build-url "https://ci.example.com/job/123"
-```
-
-Pass `--stdout-tf-log terraform.log` to attach the raw terraform log, which the
-report loads into its **Logs** section. The log is trimmed to start at the plan;
-apply and failure logs drop init/refresh lines. Browsers block that loading for
-reports opened from disk, so add `--embed-log` when sharing the HTML as a single file.
+The report loads the log from a `.log` file next to it, which browsers block when the
+report is opened from disk. Add `--embed-log` to put the log inside the HTML.
 
 ## GitHub Action
 
@@ -119,7 +54,7 @@ reports opened from disk, so add `--embed-log` when sharing the HTML as a single
     log-file: apply.log
     exit-code: 0
 
-# Upload to an S3-compatible bucket and use the signed link
+# Private S3-compatible bucket instead of an artifact
 - uses: 65156/tofUI@v2
   id: tofui
   env:
@@ -134,78 +69,60 @@ reports opened from disk, so add `--embed-log` when sharing the HTML as a single
 # → steps.tofui.outputs.html-url
 ```
 
-### Releasing the action (maintainers)
+In a matrix, set a unique `build-name` per job: it is also the artifact name.
 
-1. Tag and push the version (`vX.Y.Z`), then create a GitHub release from it with
-   **Publish this Action to the GitHub Marketplace** ticked. This needs 2FA and
-   acceptance of the Marketplace terms.
-2. Move the major tag: `git tag -f v2 vX.Y.Z && git push -f origin v2`.
+## Buckets
 
-## Dashboard publishing
-
-Track reports across repositories in a centralized dashboard.
+The bucket can be private: tofUI prints a signed link to the report, and signs the
+log and points the report at it.
 
 ```bash
-# Plan report (for PRs)
-tofui plan.json \
-  --build-name "pr-456" \
-  --github-repo "myorg/infrastructure" \
-  --folder "aws_us_east_2" \
-  --dashboard-repo "myorg/tofui-dashboard" \
-  --status terraform_plan:2
+# AWS S3
+tofui plan.json --build-name pr-42 \
+  --s3-bucket my-reports --s3-prefix plans/pr-42 --s3-region us-west-2
 
-# Apply report (for merges/deploys)
-tofui \
-  --apply-mode \
-  --stdout-tf-log apply.log \
-  --terraform-exit-code 0 \
-  --build-name "deploy-123" \
-  --github-repo "myorg/infrastructure" \
-  --folder "aws_us_east_2" \
-  --dashboard-repo "myorg/tofui-dashboard" \
-  --status terraform_apply:0 \
-  --status tfsec:0
+# S3-compatible: Cloudflare R2, Backblaze B2, MinIO
+tofui plan.json --build-name pr-42 --s3-bucket my-reports --s3-region auto \
+  --s3-endpoint-url https://<account-id>.r2.cloudflarestorage.com
+
+# Google Cloud Storage
+tofui plan.json --build-name pr-42 --gcs-bucket my-reports --gcs-prefix plans/pr-42
 ```
 
-See **[DASHBOARD.md](DASHBOARD.md)** for full dashboard documentation.
+- `--signed-url-expiry` sets the link lifetime (default and maximum `7d`).
+  `--no-signed-url` prints a plain URL, for public buckets.
+- Signing GCS links needs a service-account key (`GOOGLE_APPLICATION_CREDENTIALS`) or
+  `roles/iam.serviceAccountTokenCreator` on the active identity.
 
-## Configuration
+## GitHub Pages
 
-Pass a JSON config with `--config`:
-
-```json
-{
-  "properties": {
-    "available_to_hide": ["tags", "timeouts"],
-    "hidden_by_default": ["tags"]
-  },
-  "display": {
-    "expand_all_default": false
-  }
-}
+```bash
+export GITHUB_TOKEN=...
+tofui plan.json --build-name production \
+  --github-repo owner/terraform-reports --folder aws_us_east_2
 ```
 
-## CLI reference
+Uploads to the `gh-pages` branch (`--github-branch` changes it). For GitHub Enterprise
+add `--github-enterprise-url https://github.example.com`.
 
-Run `tofui --help` for the full, authoritative list. Common options:
+To track reports across repositories, see [DASHBOARD.md](DASHBOARD.md).
 
-| Option | Purpose |
-| --- | --- |
-| `plan_file` | Path to the terraform plan JSON (positional; not required with `--apply-mode`) |
-| `--build-name`, `-n` | **Required.** Report name / output filename |
-| `--display-name`, `-d` | Title shown in the report |
-| `--build-url` | Build link shown in the report footer |
-| `--config`, `-c` | Path to a configuration JSON file |
-| `--terraform-exit-code {0,1,2}` | 0=no changes, 1=error, 2=changes |
-| `--stdout-tf-log` | Terraform log file (or `-` for stdin) to attach to the report |
-| `--embed-log` | Embed the log in the HTML so the report is one file |
-| `--theme` | Color theme, see [CONFIGURATION.md](CONFIGURATION.md) |
-| `--apply-mode` | Build an apply report from logs instead of a plan JSON |
-| `--s3-bucket` / `--s3-prefix` / `--s3-region` / `--s3-endpoint-url` | Upload to S3 or an S3-compatible store |
-| `--github-repo` / `--github-token` / `--folder` / `--github-branch` / `--github-enterprise-url` | Upload to GitHub Pages |
-| `--dashboard-repo` / `--status` | Publish to a tracking dashboard |
-| `--verbose` / `--debug` | Diagnostic output |
+## Using the URLs in CI
 
-## Supported plan format versions
+`--export-vars-file` writes a shell file with where the report ended up. It works with
+every backend, and with none.
 
-tofUI supports terraform/OpenTofu plan JSON format versions **1.0**, **1.1**, and **1.2**.
+```bash
+tofui plan.json --build-name pr-42 --gcs-bucket my-reports --export-vars-file tofui_vars.sh
+. ./tofui_vars.sh
+gh pr comment 42 --body "[Plan report]($TOFUI_HTML_URL)"
+```
+
+| Variable | Value |
+|---|---|
+| `TOFUI_HTML_URL` | Published report |
+| `TOFUI_JSON_URL` | Published plan JSON (with `--debug-json`) |
+| `TOFUI_LOG_URL` | Published log |
+| `TOFUI_HTML_FILE` | Local report file |
+
+All four are always set, and empty when that item was not published.

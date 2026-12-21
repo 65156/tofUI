@@ -411,7 +411,6 @@ class HTMLGenerator:
         
         # Get configuration settings
         config_properties = self.config.get("properties", {})
-        config_display = self.config.get("display", {})
         
         available_properties = config_properties.get("available_to_hide", sorted(analysis.all_property_names))[:5]
         hidden_by_default = config_properties.get("hidden_by_default", [])
