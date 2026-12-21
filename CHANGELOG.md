@@ -17,6 +17,7 @@
 - Outputs now appear in apply reports (from the log) and no-changes reports (from the plan JSON, when given).
 
 ### Fixed
+- The apply duration printed by the command line added up operations that ran in parallel.
 - Google Cloud Storage links could not be signed with Workload Identity Federation.
 - Error reports showed the full raw log (since 2.0.0); it is trimmed again.
 - OpenTofu plan logs were never trimmed. Apply and early-failure logs now drop init/refresh lines.
@@ -29,7 +30,7 @@
 
 ### Removed
 - The standalone example reports; the theme gallery replaces them.
-- The Timing section of apply reports. The summary shows the time instead ("applied successfully in 16s"), and no longer counts parallel operations twice.
+- The Timing section of apply reports; each operation shows its own time.
 - The `display.expand_all_default` config key, which never had any effect.
 
 ## 2.0.0 — Maze UI Integration & Modernization Release

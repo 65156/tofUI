@@ -1324,12 +1324,6 @@ class HTMLGenerator:
             subtitle = "The apply operation completed with unknown status."
             css_class = "state-card--nochange"
 
-        total = self._format_duration(apply_result.timing.total_duration) if apply_result.timing else ""
-        if total and apply_result.result == ApplyResult.SUCCESS_WITH_CHANGES:
-            subtitle = f"Infrastructure changes applied successfully in {total}."
-        elif total and apply_result.result == ApplyResult.FAILED:
-            subtitle = f"There were errors during the apply operation, after {total}."
-        
         stats_html = ""
         if apply_result.statistics:
             stats = apply_result.statistics

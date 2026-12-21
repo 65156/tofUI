@@ -733,12 +733,11 @@ class LeftBarTests(unittest.TestCase):
 
 
 class ApplyDurationTests(unittest.TestCase):
-    def summary(self, log, exit_code):
+    def total(self, log, exit_code):
         from tofui.apply_parser import TerraformApplyParser
 
-        result = TerraformApplyParser().parse_apply_log(log, exit_code)
-        page = HTMLGenerator()._generate_apply_summary_section(result)
-        return re.search(r'state-card__body">([^<]*)', page).group(1)
+        duration = TerraformApplyParser().parse_apply_log(log, exit_code).timing.total_duration
+        return duration and duration.total_seconds()
 
     def test_parallel_operations_are_not_added_up(self):
         log = """aws_a.x: Creating...
@@ -751,7 +750,7 @@ aws_c.x: Modifications complete after 1m0s [id=c]
 
 Apply complete! Resources: 2 added, 1 changed, 0 destroyed.
 """
-        self.assertEqual(self.summary(log, 0), "Infrastructure changes applied successfully in 1m 5s.")
+        self.assertEqual(self.total(log, 0), 65)
 
     def test_failed_apply_counts_progress_lines(self):
         log = """aws_a.x: Creating...
@@ -759,10 +758,10 @@ aws_a.x: Still creating... [id=a, 00m20s elapsed]
 
 Error: it broke
 """
-        self.assertEqual(self.summary(log, 1), "There were errors during the apply operation, after 20s.")
+        self.assertEqual(self.total(log, 1), 20)
 
     def test_unknown_duration_is_left_out(self):
-        self.assertEqual(self.summary("aws_a.x: Creating...\n\nError: it broke\n", 1), "There were errors during the apply operation.")
+        self.assertIsNone(self.total("aws_a.x: Creating...\n\nError: it broke\n", 1))
 
 
 class ExampleSetupTests(unittest.TestCase):
