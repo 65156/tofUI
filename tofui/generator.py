@@ -1284,10 +1284,6 @@ class HTMLGenerator:
         
         content += self._generate_outputs_section(apply_result.outputs, {})
         
-        # Add timing section if available
-        if apply_result.timing and apply_result.timing.total_duration:
-            content += self._generate_timing_section(apply_result.timing)
-        
         return content
     
     def _generate_apply_summary_section(self, apply_result) -> str:
@@ -1396,31 +1392,6 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_timing_section(self, timing) -> str:
-        """Generate the timing section"""
-        if not timing:
-            return ""
-        
-        timing_html = ""
-        if timing.total_duration:
-            timing_html += f"<p><strong>Total duration:</strong> {timing.total_duration}</p>"
-        if hasattr(timing, 'start_time') and timing.start_time:
-            timing_html += f"<p><strong>Started:</strong> {timing.start_time}</p>"
-        if hasattr(timing, 'end_time') and timing.end_time:
-            timing_html += f"<p><strong>Completed:</strong> {timing.end_time}</p>"
-        
-        if not timing_html:
-            return ""
-        
-        return f"""
-        <div class="timing-section">
-            <h3>Timing</h3>
-            <div class="timing-details">
-                {timing_html}
-            </div>
-        </div>
-        """
-    
     def _get_apply_specific_css(self) -> str:
         """Get CSS specific to apply reports"""
         return """
@@ -1454,22 +1425,6 @@ class HTMLGenerator:
         .status-badge--completed  { background: var(--diff-add-bg); color: var(--diff-add-fg); }
         .status-badge--failed     { background: var(--diff-del-bg); color: var(--diff-del-fg); }
         .status-badge--in_progress{ background: var(--diff-mod-bg); color: var(--diff-mod-fg); }
-        
-        .timing-section {
-            padding: 1.5rem 2rem;
-            border-bottom: 1px solid var(--border);
-        }
-        
-        .timing-section h3 {
-            margin: 0 0 1rem 0;
-            color: var(--text-secondary);
-        }
-        
-        .timing-details {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-        }
         """
     
     def _get_apply_specific_javascript(self) -> str:
