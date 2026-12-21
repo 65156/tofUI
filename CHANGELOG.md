@@ -7,14 +7,17 @@
 - `auto` in light mode, including the Maze embed preset, now uses `light` instead of the cream palette.
 - The header and result banner are rounded cards that match the resource rows.
 - Errors are one line each, the same size as output rows. The full detail is in the log below.
+- Apply reports: resource operations are the same size as output rows.
 
 ### Added
 - GitHub Action (`action.yml`): builds a report and uploads it as a workflow artifact that opens in the browser.
+- `examples/`: ready-to-copy setups for each storage option and a complete pipeline.
 - `--embed-log` / `embed_log`: put the log inside the HTML for a single-file report.
 - `--s3-endpoint-url`: upload to S3-compatible stores (R2, B2, MinIO).
 - Outputs now appear in apply reports (from the log) and no-changes reports (from the plan JSON, when given).
 
 ### Fixed
+- Google Cloud Storage links could not be signed with Workload Identity Federation.
 - Error reports showed the full raw log (since 2.0.0); it is trimmed again.
 - OpenTofu plan logs were never trimmed. Apply and early-failure logs now drop init/refresh lines.
 - Error reports without a log file replaced the error output with "Log file not found".

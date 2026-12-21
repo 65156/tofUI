@@ -1,0 +1,17 @@
+name: plan
+on: pull_request
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        with:
+          plan-file: plan.json

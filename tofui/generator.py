@@ -143,6 +143,7 @@ class HTMLGenerator:
         "--chip-delete-fg":  "#f5a3ab",
         "--chip-replace-bg": "#231739",
         "--chip-replace-fg": "#c9b3f0",
+        "--bg-header-apply": "#231739",
         "--diff-add-bg":     "#0f2a18",
         "--diff-add-fg":     "#7ee2a0",
         "--diff-del-bg":     "#331317",
@@ -183,6 +184,7 @@ class HTMLGenerator:
         "--chip-delete-fg":  "#9b2c2c",
         "--chip-replace-bg": "#f2ecfa",
         "--chip-replace-fg": "#4d2d8a",
+        "--bg-header-apply": "#ddd0f3",   # as strong as the --diff-* header colours
         "--diff-add-bg":     "#d4edda",
         "--diff-add-fg":     "#155724",
         "--diff-del-bg":     "#f8d7da",
@@ -211,12 +213,12 @@ class HTMLGenerator:
         "--border-strong":   "#9ca3af",   # grey-400
     }
 
-    # Header (background, text, stripe) by report status.
+    # Header (background, text) by report status.
     _STATUS_COLORS = {
-        "changes":    ("--diff-mod-bg", "--diff-mod-fg", "--accent-update"),
-        "no-changes": ("--diff-add-bg", "--diff-add-fg", "--accent-create"),
-        "error":      ("--diff-del-bg", "--diff-del-fg", "--accent-delete"),
-        "apply":      ("--chip-replace-bg", "--chip-replace-fg", "--accent-replace"),
+        "changes":    ("--diff-mod-bg", "--diff-mod-fg"),
+        "no-changes": ("--diff-add-bg", "--diff-add-fg"),
+        "error":      ("--diff-del-bg", "--diff-del-fg"),
+        "apply":      ("--bg-header-apply", "--chip-replace-fg"),
     }
 
     # theme name → (light palette, dark palette); one of them is None for a static theme.
@@ -253,11 +255,10 @@ class HTMLGenerator:
         theme = self._resolve_theme_name()
         light, dark = self.THEMES[theme]
 
-        bg, fg, accent = self._STATUS_COLORS[status]
+        bg, fg = self._STATUS_COLORS[status]
         status_colors = {
             "--bg-header": f"var({bg})",
             "--header-fg": f"var({fg})",
-            "--header-accent": f"var({accent})",
         }
 
         # Explicit token overrides from config win over everything
@@ -1426,37 +1427,32 @@ class HTMLGenerator:
     def _get_apply_specific_css(self) -> str:
         """Get CSS specific to apply reports"""
         return """
-        .action-label {
-            font-size: 0.8rem;
-            background: var(--bg-muted);
-            padding: 0.2rem 0.5rem;
+        /* Labels stay inside the 36px row height used by outputs and errors */
+        .action-label, .status-badge {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            line-height: 1rem;
+            padding: 0 0.4rem;
             border-radius: var(--radius-sm);
-            color: var(--text-secondary);
-            margin-left: auto;
-            margin-right: 0.5rem;
         }
-
-        .status-badge {
-            font-size: 0.75rem;
-            padding: 0.15rem 0.5rem;
-            border-radius: var(--radius-sm);
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-        }
+        .action-label { color: var(--text-secondary); }
+        .status-badge { font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace; }
         .status-badge--completed  { background: var(--diff-add-bg); color: var(--diff-add-fg); }
         .status-badge--failed     { background: var(--diff-del-bg); color: var(--diff-del-fg); }
         .status-badge--in_progress{ background: var(--diff-mod-bg); color: var(--diff-mod-fg); }
         .status-badge--unknown    { background: var(--bg-muted);    color: var(--text-muted); }
         
         .operation-duration {
-            font-size: 0.8rem;
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            line-height: 1rem;
             color: var(--text-muted);
-            margin-left: 0.5rem;
         }
         
         .operation-details {
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
-            padding: 1rem;
+            font-size: 0.8rem;
+            padding: 0.5rem 0.7rem;
         }
         
         .timing-section {
@@ -1514,7 +1510,6 @@ class HTMLGenerator:
             margin-bottom: 0.3rem;
             background: var(--bg-muted);
             border: 1px solid var(--border);
-            border-left: 4px solid var(--accent-delete);
             border-radius: var(--radius-sm);
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
         }
@@ -1646,7 +1641,6 @@ class HTMLGenerator:
             background: var(--bg-header);
             color: var(--header-fg);
             border: 1px solid var(--border);
-            border-left: 4px solid var(--header-accent);
             border-radius: var(--radius-md);
         }
 

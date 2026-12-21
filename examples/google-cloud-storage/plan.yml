@@ -1,0 +1,31 @@
+name: plan
+on: pull_request
+permissions:
+  contents: read
+  id-token: write   # Google Cloud login without stored keys
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/github   # CHANGE
+          service_account: tofui@my-project.iam.gserviceaccount.com   # CHANGE
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        id: tofui
+        with:
+          plan-file: plan.json
+          upload-artifact: false
+          gcs-bucket: my-reports   # CHANGE
+      - env:
+          URL: ${{ steps.tofui.outputs.html-url }}
+        run: echo "[Plan report]($URL)" >> "$GITHUB_STEP_SUMMARY"

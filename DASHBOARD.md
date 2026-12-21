@@ -5,33 +5,8 @@ report metadata to it; the dashboard reads it in the browser, with no server.
 
 ## Setup
 
-1. Create a repository (such as `myorg/tofui-dashboard`) and copy the contents of
-   [static-dashboard/](static-dashboard/) to its `gh-pages` branch.
-2. Enable GitHub Pages for that branch.
-3. List your repositories in its `config.json`:
-
-```json
-{
-  "status_types": {
-    "terraform_plan": {
-      "name": "Terraform Plan",
-      "mappings": {
-        "0": {"label": "No Changes", "emoji": "✅", "color": "#1a7f37"},
-        "1": {"label": "Error", "emoji": "❌", "color": "#cf222e"},
-        "2": {"label": "Has Changes", "emoji": "🔄", "color": "#0969da"}
-      }
-    }
-  },
-  "repositories": {
-    "myorg/infrastructure": {
-      "display_name": "Infrastructure",
-      "folders": ["aws_us_east_1", "aws_us_east_2"]
-    }
-  }
-}
-```
-
-The site is then at `https://myorg.github.io/tofui-dashboard`.
+Follow [examples/dashboard](examples/dashboard/): it has the workflow, the `config.json`
+and the steps.
 
 ## Publishing
 

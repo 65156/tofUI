@@ -8,48 +8,63 @@ Interactive HTML reports from OpenTofu and Terraform plans and applies.
 
 **[See the live gallery](https://65156.github.io/tofUI/theme-gallery-example.html)**: every report type in every theme.
 
-## GitHub Action
+## Quick start: GitHub Actions
 
-Builds the report, uploads it to GitHub's artifact storage and links it in the job
-summary. The link opens in the browser. No bucket, cloud account or token needed.
+Save as `.github/workflows/plan.yml`. This is the minimum; nothing else to set up
+beyond the credentials your providers need.
 
 ```yaml
-- run: |
-    set -o pipefail
-    tofu plan -out=plan.tfplan | tee plan.log
-    tofu show -json plan.tfplan > plan.json
-- uses: 65156/tofUI@v2
-  with:
-    plan-file: plan.json
-    log-file: plan.log
+name: plan
+on: pull_request
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        with:
+          plan-file: plan.json
 ```
 
-- **Clean JSON:** set `tofu_wrapper: false` on `opentofu/setup-opentofu`, or
-  `terraform_wrapper: false` on `hashicorp/setup-terraform`.
-- **Access:** plans and logs can contain sensitive values, and anyone who can read
-  the repository can download its artifacts. To restrict that, set
-  `upload-artifact: false` and use a private bucket.
-- **GitHub Enterprise Server** is not supported (no `upload-artifact@v7`).
+**Result:** a report link in the job summary that opens in the browser. The report is
+stored as a GitHub artifact.
 
-Inputs and outputs: [action.yml](action.yml). Apply reports, error reports and
-buckets: [examples.md](examples.md#github-action).
+For Terraform, use `hashicorp/setup-terraform` with `terraform_wrapper: false`.
 
-## Command line
+Anyone who can read the repository can open the report, and plans can contain sensitive
+values.
+
+## Other setups
+
+Each folder has the files to copy and a short README:
+
+| Setup | |
+|---|---|
+| [AWS S3](examples/aws-s3/), [S3-compatible](examples/s3-compatible/), [Google Cloud Storage](examples/google-cloud-storage/) | Private bucket, signed links |
+| [GitHub Pages](examples/github-pages/), [dashboard](examples/dashboard/) | A site for one or many repositories |
+| [Complete pipeline](examples/complete/) | Plan, apply and error reports, PR comments, bucket and config file |
+
+All action inputs are in [action.yml](action.yml).
+
+## Quick start: command line
 
 ```bash
-brew install 65156/tofui/tofui   # or: pip install tofui
-```
-
-Homebrew 6.0+ may refuse the untrusted tap: run `brew trust 65156/tofui` and retry.
-
-```bash
+brew install 65156/tofui/tofui             # or: pip install tofui
 tofu plan -out=plan.tfplan                 # or: terraform plan ...
 tofu show -json plan.tfplan > plan.json    # or: terraform show ...
 tofui plan.json --build-name my-plan       # writes my-plan.html
 ```
 
-Reports need no dependencies. Publishing backends are optional extras, for example
-`pip install 'tofui[s3,ghpages]'`:
+Homebrew 6.0+ may refuse the untrusted tap: run `brew trust 65156/tofui` and retry.
+
+Uploading from the command line needs an extra, for example `pip install 'tofui[s3]'`:
 
 | Extra | Needed for |
 |---|---|
@@ -62,7 +77,8 @@ Reports need no dependencies. Publishing backends are optional extras, for examp
 
 | Doc | Covers |
 |---|---|
-| [examples.md](examples.md) | Reports, logs, uploads, CI and the GitHub Action |
+| [examples/](examples/) | Ready-to-copy setups, from minimal to complete |
+| [Command line](examples/command-line/) | Report types, logs, uploads and other CI systems |
 | [CONFIGURATION.md](CONFIGURATION.md) | Themes, presets and config file |
 | [DASHBOARD.md](DASHBOARD.md) | Tracking reports across repositories |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |

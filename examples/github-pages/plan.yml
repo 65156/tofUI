@@ -1,0 +1,31 @@
+name: plan
+on: pull_request
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - name: Publish the report
+        env:
+          REPORTS_REPO: myorg/tofu-reports   # CHANGE
+          FOLDER: production   # CHANGE
+          GITHUB_TOKEN: ${{ secrets.REPORTS_TOKEN }}
+        run: |
+          pip install 'tofui[ghpages]'
+          tofui plan.json --build-name "plan-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --github-repo "$REPORTS_REPO" \
+            --folder "$FOLDER" \
+            --export-vars-file tofui_vars.sh
+          . ./tofui_vars.sh
+          test -n "$TOFUI_HTML_URL"   # fail the job if the upload failed
+          echo "[Plan report]($TOFUI_HTML_URL)" >> "$GITHUB_STEP_SUMMARY"

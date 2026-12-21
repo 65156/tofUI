@@ -1,0 +1,28 @@
+name: plan
+on: pull_request
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        id: tofui
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+        with:
+          plan-file: plan.json
+          upload-artifact: false
+          s3-bucket: my-reports   # CHANGE
+          s3-region: auto         # CHANGE unless you use R2
+          s3-endpoint-url: https://ACCOUNT_ID.r2.cloudflarestorage.com   # CHANGE
+      - env:
+          URL: ${{ steps.tofui.outputs.html-url }}
+        run: echo "[Plan report]($URL)" >> "$GITHUB_STEP_SUMMARY"

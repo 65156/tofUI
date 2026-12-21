@@ -1,13 +1,25 @@
 # tofUI Configuration
 
-Pass a JSON file with `--config`. Every key is optional:
+No config file is needed. To change something, pass a JSON file with `--config` (or the
+action's `config` input). Every key is optional.
+
+**Minimum**, for example to fix the theme:
+
+```json
+{ "theme": "dark" }
+```
+
+**Everything:**
 
 ```json
 {
   "theme": "auto",
-  "theme_overrides": { "--bg-page": "#0d1117" },
-  "sections": { "header": true, "footer": true },
-  "embed_log": false,
+  "theme_overrides": {
+    "--accent-create": "#0a7d33",
+    "--radius-md": "0"
+  },
+  "sections": { "header": true, "footer": false },
+  "embed_log": true,
   "properties": {
     "available_to_hide": ["tags", "tags_all", "timeouts"],
     "hidden_by_default": ["tags_all"]
@@ -71,7 +83,8 @@ Set any of these in `theme_overrides`:
 | Token | Purpose |
 |---|---|
 | `--bg-page`, `--bg-surface`, `--bg-muted` | Page, card, and row/group backgrounds |
-| `--bg-header`, `--header-fg`, `--header-accent` | Header background, text and stripe (footer buttons use the first two) |
+| `--bg-header`, `--header-fg` | Header and footer button background and text |
+| `--bg-header-apply` | Default header background of apply reports |
 | `--text-primary`, `--text-secondary`, `--text-muted`, `--text-tertiary` | Text, from strongest to faintest |
 | `--border`, `--border-strong` | Borders |
 | `--accent-{create,update,delete,replace,read}` | Resource row stripes |

@@ -8,6 +8,7 @@ S3 integration, and error handling.
 
 import argparse
 import os
+import re
 import sys
 import json
 import tempfile
@@ -698,6 +699,66 @@ Releasing state lock. This may take a few moments...
             urls = handle_object_storage_uploads("<html></html>", args, "report.html", "plan.json")
         self.assertEqual(urls.html, s3.html)
         print("✅ Object storage preference test passed")
+
+class LeftBarTests(unittest.TestCase):
+    def test_only_expandable_plan_rows_have_a_left_bar(self):
+        from tofui.apply_parser import TerraformApplyParser
+
+        log = "aws_a.new: Creating...\naws_a.new: Creation complete after 1s [id=a]\n"
+        result = TerraformApplyParser().parse_apply_log(log, 0)
+        page = HTMLGenerator()._generate_resource_operations_section(result.resource_operations)
+        self.assertIn('data-address="aws_a.new"', page)
+
+        for css in (HTMLGenerator()._get_apply_specific_css(), HTMLGenerator()._get_error_specific_css()):
+            self.assertNotIn("border-left", css)
+        for name in ("create", "update", "delete", "replace", "read"):
+            self.assertNotIn(f'class="resource-change {name} ', page)
+
+
+class ExampleSetupTests(unittest.TestCase):
+    """The setups in examples/ are copied as-is, so they must match the tool."""
+
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "examples")
+
+    def files(self, suffix):
+        found = [
+            os.path.join(folder, name)
+            for folder, _, names in os.walk(self.root)
+            for name in names
+            if name.endswith(suffix)
+        ]
+        self.assertTrue(found)
+        return found
+
+    def test_json_files_parse(self):
+        for path in self.files(".json"):
+            with self.subTest(path), open(path, encoding="utf-8") as f:
+                json.load(f)
+
+    def test_workflows_use_existing_inputs_and_flags(self):
+        repo = os.path.dirname(self.root)
+        with open(os.path.join(repo, "action.yml"), encoding="utf-8") as f:
+            inputs = set(re.findall(r"^  ([\w-]+):$", f.read().split("\noutputs:")[0], re.M))
+        with open(os.path.join(repo, "tofui", "cli.py"), encoding="utf-8") as f:
+            cli = f.read()
+        for path in self.files(".yml"):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            with self.subTest(path):
+                for step in re.findall(r"uses: 65156/tofUI@.*?(?=\n      - |\Z)", text, re.S):
+                    used = re.findall(r"^ {10}([\w-]+):", step.split("with:")[1], re.M)
+                    self.assertTrue(used)
+                    self.assertLessEqual(set(used), inputs)
+                for command in re.findall(r"^ +tofui .*?[^\\]\n", text, re.S | re.M):
+                    for flag in re.findall(r"--[a-z][\w-]+", command):
+                        self.assertIn(f'"{flag}"', cli)
+
+    def test_readme_quick_start_matches_the_minimal_setup(self):
+        with open(os.path.join(self.root, "github-artifacts", "plan.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        with open(os.path.join(os.path.dirname(self.root), "README.md"), encoding="utf-8") as f:
+            self.assertIn(workflow, f.read())
+
 
 def run_performance_test():
     """Run performance benchmarks"""

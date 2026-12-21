@@ -1,0 +1,32 @@
+name: plan
+on: pull_request
+permissions:
+  contents: read
+  id-token: write   # AWS login without stored keys
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/tofui   # CHANGE
+          aws-region: us-east-1                                  # CHANGE
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        id: tofui
+        with:
+          plan-file: plan.json
+          upload-artifact: false
+          s3-bucket: my-reports   # CHANGE
+          s3-region: us-east-1    # CHANGE
+      - env:
+          URL: ${{ steps.tofui.outputs.html-url }}
+        run: echo "[Plan report]($URL)" >> "$GITHUB_STEP_SUMMARY"

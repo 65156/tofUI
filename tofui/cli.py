@@ -1413,7 +1413,10 @@ def _gcs_signed_url(blob, expiry: int, content_type: str = "text/html; charset=u
             import google.auth
             import google.auth.transport.requests
 
-            credentials, _ = google.auth.default()
+            # Without a scope, Workload Identity Federation tokens are refused.
+            credentials, _ = google.auth.default(
+                scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
             auth_request = google.auth.transport.requests.Request()
             credentials.refresh(auth_request)
             service_account_email = getattr(credentials, "service_account_email", None)
