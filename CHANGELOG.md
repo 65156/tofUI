@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 ### Changed
 - Themes are now `auto` (default), `light`, `dark` and `cream`. All of them use the v1.5 green, yellow, red and purple accents, with the header tinted by result. The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`, `maze-light` → `cream`.
