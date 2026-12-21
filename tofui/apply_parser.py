@@ -120,6 +120,10 @@ class TerraformApplyParser:
             'warning_line': re.compile(r'Warning: (.+)'),
             
             # Timing
+            'operation_start': re.compile(r'^(.+?): (?:Creating|Modifying|Destroying)\.\.\.'),
+            'operation_progress': re.compile(
+                r'^(.+?): (?:Still \w+\.\.\. \[.*?|(?:Creation|Modifications|Destruction) complete after )((?:\d+[hms])+)'
+            ),
             'duration_parse': re.compile(r'(\d+)([smh])'),
             
             # Terraform version
@@ -433,17 +437,28 @@ class TerraformApplyParser:
         return errors
     
     def _parse_timing_information(self, lines: List[str], operations: List[ResourceOperation]) -> ApplyTiming:
-        """Parse timing information from logs"""
+        """Work out how long the apply took.
+
+        Logs have no timestamps, and operations overlap, so their durations
+        cannot be added up. Replay the log instead: an operation starts at the
+        latest time seen so far, and its progress and completion lines say how
+        long after that start they were printed.
+        """
         timing = ApplyTiming(resource_operations=operations)
-        
-        # For now, calculate total duration from resource operations
-        if operations:
-            total_duration = timedelta(0)
-            for op in operations:
-                if op.duration:
-                    total_duration += op.duration
-            timing.total_duration = total_duration if total_duration.total_seconds() > 0 else None
-        
+        clock = timedelta(0)
+        started: Dict[str, timedelta] = {}
+        for line in lines:
+            line = line.strip()
+            start = self.patterns['operation_start'].match(line)
+            if start:
+                started[start.group(1)] = clock
+                continue
+            progress = self.patterns['operation_progress'].match(line)
+            if progress:
+                elapsed = self._parse_duration(progress.group(2)) or timedelta(0)
+                clock = max(clock, started.get(progress.group(1), timedelta(0)) + elapsed)
+
+        timing.total_duration = clock or None
         return timing
     
     def get_apply_summary(self, result: TerraformApplyResult) -> Dict[str, Any]:

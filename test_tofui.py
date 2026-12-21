@@ -732,6 +732,39 @@ class LeftBarTests(unittest.TestCase):
         self.assertNotIn("toggle", page)
 
 
+class ApplyDurationTests(unittest.TestCase):
+    def summary(self, log, exit_code):
+        from tofui.apply_parser import TerraformApplyParser
+
+        result = TerraformApplyParser().parse_apply_log(log, exit_code)
+        page = HTMLGenerator()._generate_apply_summary_section(result)
+        return re.search(r'state-card__body">([^<]*)', page).group(1)
+
+    def test_parallel_operations_are_not_added_up(self):
+        log = """aws_a.x: Creating...
+aws_b.x: Creating...
+aws_a.x: Creation complete after 5s [id=a]
+aws_c.x: Modifying... [id=c]
+aws_b.x: Still creating... [10s elapsed]
+aws_b.x: Creation complete after 12s [id=b]
+aws_c.x: Modifications complete after 1m0s [id=c]
+
+Apply complete! Resources: 2 added, 1 changed, 0 destroyed.
+"""
+        self.assertEqual(self.summary(log, 0), "Infrastructure changes applied successfully in 1m 5s.")
+
+    def test_failed_apply_counts_progress_lines(self):
+        log = """aws_a.x: Creating...
+aws_a.x: Still creating... [id=a, 00m20s elapsed]
+
+Error: it broke
+"""
+        self.assertEqual(self.summary(log, 1), "There were errors during the apply operation, after 20s.")
+
+    def test_unknown_duration_is_left_out(self):
+        self.assertEqual(self.summary("aws_a.x: Creating...\n\nError: it broke\n", 1), "There were errors during the apply operation.")
+
+
 class ExampleSetupTests(unittest.TestCase):
     """The setups in examples/ are copied as-is, so they must match the tool."""
 

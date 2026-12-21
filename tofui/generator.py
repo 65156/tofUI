@@ -1286,6 +1286,15 @@ class HTMLGenerator:
         
         return content
     
+    @staticmethod
+    def _format_duration(duration) -> str:
+        """Format a timedelta like "1m 5s"; empty when missing or zero."""
+        if not duration:
+            return ""
+        minutes, seconds = divmod(int(duration.total_seconds()), 60)
+        hours, minutes = divmod(minutes, 60)
+        return " ".join(f"{n}{unit}" for n, unit in ((hours, "h"), (minutes, "m"), (seconds, "s")) if n)
+
     def _generate_apply_summary_section(self, apply_result) -> str:
         """Generate the apply summary section — muted/neutral stat pills, no emoji."""
         from .apply_parser import ApplyResult
@@ -1314,6 +1323,12 @@ class HTMLGenerator:
             title = "Apply status unknown"
             subtitle = "The apply operation completed with unknown status."
             css_class = "state-card--nochange"
+
+        total = self._format_duration(apply_result.timing.total_duration) if apply_result.timing else ""
+        if total and apply_result.result == ApplyResult.SUCCESS_WITH_CHANGES:
+            subtitle = f"Infrastructure changes applied successfully in {total}."
+        elif total and apply_result.result == ApplyResult.FAILED:
+            subtitle = f"There were errors during the apply operation, after {total}."
         
         stats_html = ""
         if apply_result.statistics:
@@ -1363,12 +1378,7 @@ class HTMLGenerator:
             else:
                 status_class, status = "in_progress", "unfinished"
 
-            duration = ""
-            if op.duration:
-                minutes, seconds = divmod(int(op.duration.total_seconds()), 60)
-                hours, minutes = divmod(minutes, 60)
-                duration = " ".join(f"{n}{unit}" for n, unit in ((hours, "h"), (minutes, "m"), (seconds, "s")) if n)
-
+            duration = self._format_duration(op.duration)
             address = html.escape(op.resource_address)
             operations_html += f"""
             <div class="operation-row" data-address="{address}">

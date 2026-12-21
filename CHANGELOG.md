@@ -29,7 +29,7 @@
 
 ### Removed
 - The standalone example reports; the theme gallery replaces them.
-- The Timing section of apply reports; each operation shows its own time.
+- The Timing section of apply reports. The summary shows the time instead ("applied successfully in 16s"), and no longer counts parallel operations twice.
 - The `display.expand_all_default` config key, which never had any effect.
 
 ## 2.0.0 — Maze UI Integration & Modernization Release
