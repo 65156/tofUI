@@ -12,6 +12,7 @@ import html
 from . import __version__
 from .parser import ActionType  # at top of file if not already imported
 from .analyzer import PlanAnalysis, AnalyzedResourceChange, PropertyChange, ActionType
+from .logs import clean_terraform_logs
 
 
 class HTMLGenerator:
@@ -250,89 +251,121 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    def _resolve_theme_name(self) -> str:
-        """Return the canonical theme name from config.
+    # v1.5 colours. The light variant is the legacy palette itself; the dark one
+    # puts the same accents on the Maze dark surfaces.
+    _PALETTE_COLORFUL_DARK = {
+        **_PALETTE_MAZE_DARK,
+        "--accent-create":   "#28a745",
+        "--accent-update":   "#ffc107",
+        "--accent-delete":   "#dc3545",
+        "--accent-replace":  "#8957e5",
+        "--accent-read":     "#6c757d",
+        "--chip-create-bg":  "#0f2a18",
+        "--chip-create-fg":  "#7ee2a0",
+        "--chip-update-bg":  "#2e2405",
+        "--chip-update-fg":  "#ffda18",
+        "--chip-delete-bg":  "#331317",
+        "--chip-delete-fg":  "#f5a3ab",
+        "--chip-replace-bg": "#231739",
+        "--chip-replace-fg": "#c9b3f0",
+        "--diff-add-bg":     "#0f2a18",
+        "--diff-add-fg":     "#7ee2a0",
+        "--diff-del-bg":     "#331317",
+        "--diff-del-fg":     "#f5a3ab",
+        "--diff-mod-bg":     "#2e2405",
+        "--diff-mod-fg":     "#ffda18",
+    }
 
-        Accepts:
-          "auto" | "maze-auto"  → "maze-auto"  (default)
-          "maze-dark"           → "maze-dark"
-          "maze-light"          → "maze-light"
-          "light"               → "light"
-          <dict>                → "light" (legacy override-dict format, vars merged later)
-          <anything else>       → "maze-auto"
+    # Colorful themes only: v1.5 header/button colours, keyed by report status.
+    _STATUS_COLORS = {
+        "changes":    {"--bg-header": "linear-gradient(135deg, #ffda18 0%, #f4c430 100%)", "--header-fg": "#333333"},
+        "no-changes": {"--bg-header": "linear-gradient(135deg, #28a745 0%, #218838 100%)"},
+        "error":      {"--bg-header": "linear-gradient(135deg, #dc3545 0%, #b02a37 100%)"},
+        "apply":      {"--bg-header": "linear-gradient(135deg, #7b28a7 0%, #542188 100%)"},
+    }
+    # Diff tint used behind the result card for each status.
+    _STATUS_TINT = {"no-changes": "add", "error": "del"}
+
+    # theme name → (light palette, dark palette); one of them is None for a static theme.
+    THEMES = {
+        "maze-auto":      (_PALETTE_MAZE_LIGHT, _PALETTE_MAZE_DARK),
+        "maze-dark":      (None, _PALETTE_MAZE_DARK),
+        "maze-light":     (_PALETTE_MAZE_LIGHT, None),
+        "light":          (_PALETTE_LIGHT_LEGACY, None),
+        "colorful":       (_PALETTE_LIGHT_LEGACY, _PALETTE_COLORFUL_DARK),
+        "colorful-light": (_PALETTE_LIGHT_LEGACY, None),
+        "colorful-dark":  (None, _PALETTE_COLORFUL_DARK),
+    }
+
+    def _resolve_theme_name(self) -> str:
+        """Return a THEMES key from config: unknown names and "auto" give maze-auto.
+
+        An old-format override dict under "theme" selects the legacy light palette.
         """
         raw = self.config.get("theme", "maze-auto")
         if isinstance(raw, dict):
-            # Old format: {"theme": {"--bg-page": "#fff", ...}}
-            # Treat as legacy light with the dict values as overrides.
-            return "light-legacy-dict"
-        aliases = {"auto": "maze-auto"}
-        return aliases.get(raw, raw) if raw in ("auto", "maze-dark", "maze-light", "maze-auto", "light") else "maze-auto"
+            return "light"
+        return raw if raw in self.THEMES else "maze-auto"
 
-    def _get_theme_vars_css(self) -> str:
+    def _get_theme_vars_css(self, status: str) -> str:
         """Emit CSS custom-property blocks for the selected theme.
 
-        For static themes (maze-dark, maze-light, light) a single :root{} block
-        is returned.
+        status is a _STATUS_COLORS key; only the colorful themes use it.
 
-        For maze-auto: the light palette is the :root default; the dark palette
-        is applied via both:
-          1. @media (prefers-color-scheme: dark)  — OS/browser default
-          2. :root[data-theme="dark"]             — explicit override from Maze
-             postMessage (see _get_theme_script)
-        The light palette is also pinned via :root[data-theme="light"] so that
-        an explicit "light" message from Maze always wins over the OS setting.
+        Static themes get a single :root{} block. For auto themes the light
+        palette is the :root default and the dark one applies via both
+        @media (prefers-color-scheme: dark) and :root[data-theme="dark"], the
+        explicit override set from Maze's postMessage (see _get_theme_script).
         """
         theme = self._resolve_theme_name()
+        light, dark = self.THEMES[theme]
 
-        def _props(palette: dict, extra_overrides: dict = None) -> str:
-            merged = {**palette, **(extra_overrides or {})}
-            return "\n    ".join(f"{k}: {v};" for k, v in merged.items())
+        status_colors = {}
+        if theme.startswith("colorful"):
+            status_colors = dict(self._STATUS_COLORS[status])
+            tint = self._STATUS_TINT.get(status)
+            if tint:
+                status_colors["--state-bg"] = f"var(--diff-{tint}-bg)"
+                status_colors["--state-fg"] = f"var(--diff-{tint}-fg)"
 
-        # Collect any explicit token overrides from config (theme_overrides key)
+        # Explicit token overrides from config win over everything
         overrides = self.config.get("theme_overrides", {})
         # Backwards-compat: old configs put the dict directly under "theme"
         if isinstance(self.config.get("theme"), dict):
             overrides = {**self.config["theme"], **overrides}
 
-        if theme == "maze-dark":
-            return f":root {{\n    {_props(self._PALETTE_MAZE_DARK, overrides)}\n}}"
+        def _props(palette: dict) -> str:
+            merged = {**palette, **status_colors, **overrides}
+            return "\n    ".join(f"{k}: {v};" for k, v in merged.items())
 
-        if theme == "maze-light":
-            return f":root {{\n    {_props(self._PALETTE_MAZE_LIGHT, overrides)}\n}}"
+        if not (light and dark):
+            return f":root {{\n    {_props(light or dark)}\n}}"
 
-        if theme in ("light", "light-legacy-dict"):
-            return f":root {{\n    {_props(self._PALETTE_LIGHT_LEGACY, overrides)}\n}}"
-
-        # maze-auto: light base, dark via media query + data-theme attribute
-        light_props = _props(self._PALETTE_MAZE_LIGHT, overrides)
-        dark_props  = _props(self._PALETTE_MAZE_DARK,  overrides)
         return f""":root {{
-    {light_props}
+    {_props(light)}
 }}
 
 /* Explicit Maze postMessage override — dark */
 :root[data-theme="dark"] {{
-    {dark_props}
+    {_props(dark)}
 }}
 
 /* OS/browser preference fallback when no explicit data-theme is set */
 @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) {{
-        {dark_props}
+        {_props(dark)}
     }}
 }}"""
 
     def _get_theme_script(self) -> str:
-        """Return inline JS for maze-auto theme only.
+        """Return inline JS for the auto themes (light and dark palettes) only.
 
         Listens for Maze's postMessage: { type: 'theme', value: 'dark'|'light' }
         and applies it as a data-theme attribute on <html>, which the CSS then
         picks up immediately.  Sets the initial value from localStorage so the
         theme is stable across page loads without waiting for a message.
         """
-        theme = self._resolve_theme_name()
-        if theme != "maze-auto":
+        if not all(self.THEMES[self._resolve_theme_name()]):
             return ""
         return """
         // ── tofUI Maze theme bridge ──────────────────────────────────────────
@@ -371,7 +404,7 @@ class HTMLGenerator:
             """
         
         # Add outputs section if available
-        outputs_section = self._generate_outputs_section(analysis)
+        outputs_section = self._generate_outputs_section(analysis.plan.outputs, analysis.plan.configuration)
 
         # sections.header / sections.footer booleans (default true)
         sections = self.config.get("sections", {})
@@ -379,7 +412,7 @@ class HTMLGenerator:
         show_footer = sections.get("footer", True)
             
         # Add terminal section for logs (empty unless a log was produced)
-        terminal_section = self._generate_terminal_section_placeholder()
+        terminal_section = self._generate_log_section()
             
         theme_script = self._get_theme_script()
         return f"""<!DOCTYPE html>
@@ -389,7 +422,7 @@ class HTMLGenerator:
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>tofUI - {html.escape(self.plan_name)}</title>
         <style>
-            {self._get_theme_vars_css()}
+            {self._get_theme_vars_css("changes" if analysis.plan.summary.has_changes or analysis.plan.outputs_changed else "no-changes")}
             {self._get_embedded_css()}
         </style>
         {f'<script>{theme_script}</script>' if theme_script else ''}
@@ -409,7 +442,8 @@ class HTMLGenerator:
             const planData = {js_data};
             {self._generate_log_url_js()}
 
-            {self._get_embedded_javascript()}
+            {self._get_log_javascript()}
+        {self._get_embedded_javascript()}
         </script>
     </body>
     </html>"""
@@ -694,23 +728,26 @@ class HTMLGenerator:
     
     def _generate_no_changes_content(self, analysis: PlanAnalysis) -> str:
         """Generate content for a plan with no changes — clean minimal layout."""
-        return """
+        title, body = "No changes", "Your infrastructure matches the configuration."
+        if analysis.plan.outputs_changed:
+            title, body = "No resource changes", "Only output values will change."
+        return f"""
         <div class="state-card state-card--nochange">
             <div class="state-card__icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
             </div>
-            <h2 class="state-card__title">No changes</h2>
-            <p class="state-card__body">Your infrastructure matches the configuration.</p>
+            <h2 class="state-card__title">{title}</h2>
+            <p class="state-card__body">{body}</p>
         </div>
         """
 
-    def _generate_outputs_section(self, analysis: PlanAnalysis) -> str:
+    def _generate_outputs_section(self, outputs: Optional[Dict[str, Any]], configuration: Dict[str, Any]) -> str:
         """Generate the outputs section if outputs are available"""
-        if not hasattr(analysis.plan, 'outputs') or not analysis.plan.outputs:
+        if not outputs:
             return ""
         
         outputs_html = ""
-        for name, output in analysis.plan.outputs.items():
+        for name, output in outputs.items():
             # Handle sensitive outputs
             if output.get('sensitive', False):
                 details_html = """
@@ -738,7 +775,7 @@ class HTMLGenerator:
                 formatted_value, display_mode = analyzer.format_value_for_display(value)
                 
                 # Infer type from the actual value instead of relying on 'type' field
-                output_type = self._infer_output_type(value, analysis.plan.configuration, name)
+                output_type = output.get('display_type') or self._infer_output_type(value, configuration, name)
                 
                 # Generate appropriate HTML based on content type
                 def generate_output_value_html(value, mode):
@@ -752,6 +789,9 @@ class HTMLGenerator:
                         return f'<pre class="complex-value">{html.escape(value)}</pre>'
                 
                 value_html = generate_output_value_html(formatted_value, display_mode)
+                if output.get('unknown'):
+                    output_type = "unknown"
+                    value_html = '<em class="known-after-apply">known after apply</em>'
                 
                 details_html = f"""
                 <div class="property-changes">
@@ -773,7 +813,7 @@ class HTMLGenerator:
                 """
             
             outputs_html += f"""
-            <div class="resource-change read collapsed" data-action="read" data-address="output_{name}">
+            <div class="resource-change read collapsed" data-action="read" data-address="output_{html.escape(name)}">
                 <div class="resource-header" onclick="toggleResource(this)">
                     <span class="resource-address">{html.escape(name)}</span>
                     <span class="toggle-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
@@ -791,7 +831,7 @@ class HTMLGenerator:
         <div class="resource-groups">
             <div class="resource-group" data-resource-type="outputs">
                 <div class="group-header">
-                    <h3>Outputs ({len(analysis.plan.outputs)} items)</h3>
+                    <h3>Outputs ({len(outputs)} item{'' if len(outputs) == 1 else 's'})</h3>
                 </div>
                 <div class="group-resources">
                     {outputs_html}
@@ -868,7 +908,8 @@ class HTMLGenerator:
         
         # Process plan error data
         if plan_error_data:
-            raw_output += plan_error_data + "\n"
+            # The log already tells the story; don't append a whole plan JSON to it
+            raw_output = raw_output or plan_error_data
             try:
                 # Try to parse as JSON first (might be terraform JSON error format)
                 import json
@@ -1118,7 +1159,7 @@ class HTMLGenerator:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>tofUI Error Report - {html.escape(self.plan_name)}</title>
     <style>
-        {self._get_theme_vars_css()}
+        {self._get_theme_vars_css("error")}
         {self._get_embedded_css()}
         {self._get_error_specific_css()}
     </style>
@@ -1134,6 +1175,7 @@ class HTMLGenerator:
     
     <script>
         {self._generate_log_url_js()}
+        {self._get_log_javascript()}
         {self._get_error_specific_javascript()}
     </script>
 </body>
@@ -1169,9 +1211,7 @@ class HTMLGenerator:
         if processed_errors['has_errors']:
             content += self._generate_errors_section(processed_errors['errors'])
         
-        # Terminal block for stack trace — always shown when raw_output is present
-        if processed_errors['raw_output']:
-            content += self._generate_error_terminal_section(processed_errors['raw_output'])
+        content += self._generate_log_section(clean_terraform_logs(processed_errors['raw_output']))
         
         return content
     
@@ -1241,45 +1281,35 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_terminal_section_placeholder(self) -> str:
-        """Generate terminal section with auto-loading logs.
+    def _generate_log_section(self, inline_log: str = "") -> str:
+        """Generate the log terminal, or nothing when there is no log.
 
-        Returns nothing when no log was produced. The pane loads its content by
-        fetching a log at runtime, so rendering it without one left the report
-        showing "Log file not found in any expected location" — a failure
-        message for something that was never asked for.
+        The log is written into the page when it is at hand (inline_log, or
+        log_text from --embed-log). Otherwise data-autoload tells the script to
+        fetch the .log file published next to the report.
         """
-        if not self.log_file_available:
+        text = inline_log or self.config.get('log_text', '')
+        if text:
+            pre = f'<pre id="terminal-output" class="terminal-output">{html.escape(text)}</pre>'
+        elif self.log_file_available:
+            pre = '<pre id="terminal-output" class="terminal-output" data-autoload>Loading logs...</pre>'
+        else:
             return ""
-        return """
+        return f"""
         <div class="terminal-section">
             <div class="terminal-header">
                 <h3>Logs</h3>
                 <button class="copy-btn" onclick="copyToClipboard('terminal-output')">Copy</button>
             </div>
             <div class="terminal-container">
-                <pre id="terminal-output" class="terminal-output">Loading logs...</pre>
-            </div>
-        </div>
-        """
-
-    def _generate_error_terminal_section(self, raw_output: str) -> str:
-        """Terminal block for error reports — always rendered when there is output."""
-        escaped = html.escape(raw_output)
-        return f"""
-        <div class="terminal-section">
-            <div class="terminal-header">
-                <h3>Stack trace</h3>
-                <button class="copy-btn" onclick="copyToClipboard('terminal-output')">Copy</button>
-            </div>
-            <div class="terminal-container">
-                <pre id="terminal-output" class="terminal-output">{escaped}</pre>
+                {pre}
             </div>
         </div>
         """
     
     def _generate_apply_html(self, apply_result) -> str:
         """Generate complete HTML for apply report"""
+        from .apply_parser import ApplyResult
 
         sections = self.config.get("sections", {})
         show_header = sections.get("header", True)
@@ -1293,7 +1323,7 @@ class HTMLGenerator:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>tofUI Apply Report - {html.escape(self.plan_name)}</title>
     <style>
-        {self._get_theme_vars_css()}
+        {self._get_theme_vars_css("error" if apply_result.result == ApplyResult.FAILED else "apply")}
         {self._get_embedded_css()}
         {self._get_apply_specific_css()}
     </style>
@@ -1303,13 +1333,14 @@ class HTMLGenerator:
     <div class="container">
         {self._generate_apply_header(apply_result) if show_header else ''}
         {self._generate_apply_content(apply_result)}
-        {self._generate_terminal_section_placeholder()}
+        {self._generate_log_section()}
         {self._generate_footer() if show_footer else ''}
         {self._generate_watermark()}
     </div>
     
     <script>
         {self._generate_log_url_js()}
+        {self._get_log_javascript()}
         {self._get_apply_specific_javascript()}
     </script>
 </body>
@@ -1344,6 +1375,8 @@ class HTMLGenerator:
         # Add errors section if there are errors
         if apply_result.errors:
             content += self._generate_apply_errors_section(apply_result.errors)
+        
+        content += self._generate_outputs_section(apply_result.outputs, {})
         
         # Add timing section if available
         if apply_result.timing and apply_result.timing.total_duration:
@@ -1589,71 +1622,6 @@ class HTMLGenerator:
             autoLoadLogs();
         });
         
-        function autoLoadLogs() {
-            // Try different log locations based on environment
-            const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
-                // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
-                `${baseName}.log`,  // Local: same directory
-                `../logs/${baseName}.log`,  // GitHub Pages: logs folder
-                `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
-        }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
-            if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
-                return;
-            }
-            
-            fetch(urls[index])
-                .then(response => {
-                    if (!response.ok) throw new Error('Not found');
-                    return response.text();
-                })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
-        }
-        
         function toggleResource(header) {
             const resourceChange = header.closest('.resource-change');
             resourceChange.classList.toggle('collapsed');
@@ -1663,27 +1631,6 @@ class HTMLGenerator:
             const resources = document.querySelectorAll('.resource-change');
             resources.forEach(resource => {
                 resource.classList.add('collapsed');
-            });
-        }
-        
-        function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
-            navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
-                const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
-                btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
-            }).catch(function(err) {
-                console.error('Could not copy text: ', err);
-                alert('Failed to copy to clipboard');
             });
         }
         """
@@ -1768,95 +1715,9 @@ class HTMLGenerator:
             autoLoadLogs();
         });
         
-        function autoLoadLogs() {
-            // Try different log locations based on environment
-            const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
-                // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
-                `${baseName}.log`,  // Local: same directory
-                `../logs/${baseName}.log`,  // GitHub Pages: logs folder
-                `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
-        }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
-            if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\\\nTried:\\\\n' + urls.join('\\\\n');
-                return;
-            }
-            
-            fetch(urls[index])
-                .then(response => {
-                    if (!response.ok) throw new Error('Not found');
-                    return response.text();
-                })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
-        }
-        
         function toggleResource(header) {
             const resourceChange = header.closest('.resource-change');
             resourceChange.classList.toggle('collapsed');
-        }
-        
-        function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
-            navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
-                const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
-                btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
-            }).catch(function(err) {
-                console.error('Could not copy text: ', err);
-                alert('Failed to copy to clipboard');
-            });
         }
         """
 
@@ -1948,7 +1809,7 @@ class HTMLGenerator:
 
         .header {
             background: var(--bg-header);
-            color: #fff;
+            color: var(--header-fg, #fff);
             padding: 1rem;
             text-align: center;
         }
@@ -1979,6 +1840,7 @@ class HTMLGenerator:
 
         /* State card — shared by no-changes, error, apply summary */
         .state-card {
+            background: var(--state-bg, transparent);
             padding: 2rem;
             text-align: center;
             border-bottom: 1px solid var(--border);
@@ -1997,16 +1859,16 @@ class HTMLGenerator:
             margin: 0 0 0.5rem 0;
             font-size: 1.3rem;
             font-weight: 600;
-            color: var(--text-primary);
+            color: var(--state-fg, var(--text-primary));
         }
         .state-card__body {
             margin: 0;
-            color: var(--text-secondary);
+            color: var(--state-fg, var(--text-secondary));
             font-size: 0.95rem;
         }
         .state-card--nochange .state-card__icon { color: var(--accent-create); }
         .state-card--error   .state-card__icon { color: var(--accent-delete); }
-        .state-card--error .state-card__title  { color: var(--accent-delete); }
+        .state-card--error .state-card__title  { color: var(--state-fg, var(--accent-delete)); }
 
         .summary-stats {
             display: flex;
@@ -2574,7 +2436,7 @@ class HTMLGenerator:
         .footer-buttons { display: flex; gap: 1rem; }
         .footer-btn {
             background: var(--bg-header);
-            color: #fff;
+            color: var(--header-fg, #fff);
             text-decoration: none;
             padding: 0.5rem 1rem;
             border-radius: var(--radius-sm);
@@ -2962,87 +2824,50 @@ class HTMLGenerator:
             // Re-apply filters after sorting
             applyFilters();
         }
-        
+        """
+
+    def _get_log_javascript(self) -> str:
+        """Log loading and copy helpers, shared by every report type"""
+        return """
         function autoLoadLogs() {
+            const terminal = document.querySelector('#terminal-output[data-autoload]');
+            if (!terminal) return;  // no log, or already in the page
+
             // Try different log locations based on environment
             const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
+            tryLoadLog(terminal, [
                 // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
+                ...(TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
                 `${baseName}.log`,  // Local: same directory
                 `../logs/${baseName}.log`,  // GitHub Pages: logs folder
                 `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
+            ], 0);
         }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
+
+        function tryLoadLog(terminal, urls, index) {
             if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
+                terminal.textContent = window.location.protocol === 'file:'
+                    ? 'Browsers block loading a separate log file for reports opened from disk.\\nOpen the .log file directly, or generate the report with --embed-log.'
+                    : 'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
                 return;
             }
-            
+
             fetch(urls[index])
                 .then(response => {
                     if (!response.ok) throw new Error('Not found');
                     return response.text();
                 })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
+                .then(text => { terminal.textContent = text; })
+                .catch(() => tryLoadLog(terminal, urls, index + 1));
         }
-        
+
         function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
+            const text = document.getElementById(elementId).textContent;
+
             navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
                 const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
                 btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
+                setTimeout(function() { btn.textContent = 'Copy'; }, 2000);
             }).catch(function(err) {
                 console.error('Could not copy text: ', err);
                 alert('Failed to copy to clipboard');

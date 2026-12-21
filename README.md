@@ -92,6 +92,11 @@ tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
 # S3
 tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
   --s3-bucket my-tf-plan-reports --s3-prefix plans/pr-42
+
+# S3-compatible: Cloudflare R2, Backblaze B2, MinIO, ...
+tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
+  --s3-bucket my-tf-plan-reports --s3-region auto \
+  --s3-endpoint-url https://<account-id>.r2.cloudflarestorage.com
 ```
 
 Both upload with `Content-Type: text/html` so the report renders in the browser
@@ -129,9 +134,41 @@ empty when that artefact was not published, so sourcing the file is safe under
 `set -u`. It is written for every backend — GCS, S3, GitHub Pages — and when no
 backend ran at all, in which case `TOFUI_HTML_FILE` is the only value set.
 
+## GitHub Action
+
+Builds the report, uploads it to GitHub's artifact storage and links it in the job
+summary. The link opens the report in the browser. No bucket, cloud account or
+token needed.
+
+```yaml
+- run: |
+    set -o pipefail
+    tofu plan -out=plan.tfplan | tee plan.log
+    tofu show -json plan.tfplan > plan.json
+- uses: 65156/tofUI@v2
+  with:
+    plan-file: plan.json
+    log-file: plan.log
+    theme: colorful
+```
+
+If you use `hashicorp/setup-terraform` or `opentofu/setup-opentofu`, set
+`tofu_wrapper: false` / `terraform_wrapper: false` so `plan.json` is clean JSON.
+
+Plans and logs can contain sensitive values, and anyone who can read the
+repository can download its artifacts. Set `upload-artifact: false` and use a
+private bucket if that is too open.
+
+Needs GitHub.com: `upload-artifact@v7` is not available on GitHub Enterprise Server.
+
+All inputs and outputs (such as `artifact-url`, for PR comments) are in [action.yml](action.yml). Apply reports, error
+reports and bucket uploads are in [examples.md](examples.md#github-action).
+
 ## Theming & Presets
 
-tofUI supports dynamic theming (`maze-auto`, `maze-dark`, `maze-light`, `light`) and custom CSS token overrides.
+Themes: `maze-auto` (default), `maze-dark`, `maze-light`, `light`, and `colorful`
+(v1.5 colors, header colored by result) with `colorful-light` / `colorful-dark`.
+CSS tokens can be overridden.
 
 - **CLI Theme Selection**:
   ```bash

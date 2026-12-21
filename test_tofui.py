@@ -6,6 +6,7 @@ Tests all functionality including basic HTML generation, configuration loading,
 S3 integration, and error handling.
 """
 
+import argparse
 import os
 import sys
 import json
@@ -22,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from tofui import TerraformPlanParser, PlanAnalyzer, HTMLGenerator
     from tofui.parser import ActionType
+    from tofui.apply_parser import TerraformApplyParser
     from tofui.cli import (
         main,
         upload_to_s3,
@@ -540,6 +542,114 @@ class TofUITests(unittest.TestCase):
 
         self.assertFalse(os.path.exists(os.path.join(self.test_dir, "vars.sh")))
         print("✅ Export vars opt-in test passed")
+
+    # --- logs, outputs, themes -------------------------------------------
+
+    def _run_cli(self, *argv, stdin=""):
+        """Run the CLI in the test dir; returns the report HTML."""
+        import io
+        from tofui.cli import main as cli_main
+        cwd = os.getcwd()
+        os.chdir(self.test_dir)
+        try:
+            with patch("sys.argv", ["tofui", "--build-name", "r", *argv]), \
+                 patch("sys.stdin", io.StringIO(stdin)):
+                self.assertEqual(cli_main(), 0)
+            with open("r.html", encoding="utf-8") as f:
+                return f.read()
+        finally:
+            os.chdir(cwd)
+
+    def _write(self, name, text):
+        path = os.path.join(self.test_dir, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def test_log_trimming(self):
+        from tofui.logs import clean_terraform_logs
+        noise = "Initializing the backend...\naws_x.y: Refreshing state... [id=1]\n"
+        for tool in ("Terraform", "OpenTofu"):
+            start = f"{tool} will perform the following actions:"
+            self.assertEqual(clean_terraform_logs(f"{noise}{start}\n  # a"), f"{start}\n  # a")
+        self.assertEqual(clean_terraform_logs(noise + "Error: boom"), "Error: boom")
+
+    def test_error_report_log_is_trimmed_and_static(self):
+        html = self._run_cli("--terraform-exit-code", "1",
+                             stdin="aws_x.y: Refreshing state... [id=1]\nError: boom <x>\n")
+        self.assertNotIn("Refreshing state", html)
+        self.assertIn('class="terminal-output">Error: boom &lt;x&gt;</pre>', html)
+
+    def test_embed_log(self):
+        log = self._write("in.log", "OpenTofu will perform the following actions:\n  # <a>\n")
+        self.assertIn("data-autoload>", self._run_cli(self.test_plan, "--stdout-tf-log", log))
+        html = self._run_cli(self.test_plan, "--stdout-tf-log", log, "--embed-log")
+        self.assertNotIn("data-autoload>", html)
+        self.assertIn("# &lt;a&gt;</pre>", html)
+
+    def test_outputs_in_apply_report(self):
+        log = '''Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+bucket = "my-bucket"
+ids = [
+  "a",
+]
+password = <sensitive>
+script = <<EOT
+x = 1
+
+done
+EOT
+Releasing state lock. This may take a few moments...
+'''
+        outputs = TerraformApplyParser().parse_apply_log(log, 0).outputs
+        self.assertEqual(list(outputs), ["bucket", "ids", "password", "script"])
+        self.assertEqual(outputs["bucket"]["value"], "my-bucket")
+        self.assertEqual(outputs["ids"]["display_type"], "list")
+        self.assertTrue(outputs["password"]["sensitive"])
+        self.assertEqual(outputs["script"]["value"], "x = 1\n\ndone")
+
+        html = self._run_cli("--apply-mode", "--terraform-exit-code", "0", "--stdout-tf-log", "-", stdin=log)
+        self.assertIn("Outputs (4 items)", html)
+        self.assertIn("data-autoload>", html)
+
+    def test_outputs_in_no_changes_report(self):
+        plan = self._write("p.json", json.dumps({
+            "planned_values": {"outputs": {
+                "url": {"value": "a&b"}, "pw": {"value": "SEKRET", "sensitive": True}, "ip": {}}},
+            "output_changes": {"ip": {"actions": ["create"], "after_unknown": True}},
+        }))
+        html = self._run_cli(plan, "--terraform-exit-code", "0")
+        self.assertIn("Outputs (3 items)", html)
+        self.assertIn(">a&amp;b<", html)
+        self.assertIn("known after apply</em>", html)
+        self.assertNotIn("SEKRET", html)
+
+    def test_colorful_theme_follows_status(self):
+        changes = self._run_cli(self.test_plan, "--theme", "colorful")
+        self.assertIn("--bg-header: linear-gradient(135deg, #ffda18", changes)
+        self.assertIn("prefers-color-scheme: dark", changes)
+        none = self._run_cli("--terraform-exit-code", "0", "--theme", "colorful-light")
+        self.assertIn("--bg-header: linear-gradient(135deg, #28a745", none)
+        self.assertNotIn("prefers-color-scheme: dark", none)
+        error = self._run_cli("--terraform-exit-code", "1", "--theme", "colorful-dark", stdin="Error: x")
+        self.assertIn("--bg-header: linear-gradient(135deg, #dc3545", error)
+        self.assertNotIn("linear-gradient", self._run_cli(self.test_plan))
+
+    def test_s3_compatible_endpoint(self):
+        args = argparse.Namespace(
+            s3_bucket="b", s3_prefix="", s3_region="auto", debug_json=False,
+            s3_endpoint_url="https://store.example.com/", signed_url=True, signed_url_expiry=60)
+        with patch("botocore.client.BaseClient._make_api_call") as call, \
+             patch.dict(os.environ, {"AWS_ACCESS_KEY_ID": "x", "AWS_SECRET_ACCESS_KEY": "y"}):
+            urls = upload_to_s3("<html></html>", args, "r.html", "p.json")
+            self.assertTrue(urls.html.startswith("https://store.example.com/b/r.html?"), urls.html)
+            args.signed_url = False
+            urls = upload_to_s3("<html></html>", args, "r.html", "p.json")
+        self.assertEqual(urls.html, "https://store.example.com/b/r.html")
+        self.assertEqual({c.args[0] for c in call.call_args_list}, {"PutObject"})
 
     def test_object_storage_prefers_gcs_over_s3(self):
         """Both buckets configured: GCS wins, as it did before ReportUrls."""

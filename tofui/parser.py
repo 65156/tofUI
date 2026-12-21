@@ -82,6 +82,7 @@ class TerraformPlan:
     summary: PlanSummary
     outputs: Optional[Dict[str, Any]] = None  
     timestamp: Optional[str] = None
+    outputs_changed: bool = False
 
 
 class TerraformPlanParser:
@@ -115,34 +116,8 @@ class TerraformPlanParser:
             plan_data.get("resource_changes", [])
         )
         
-        # Extract outputs (normalize to {"value", "type", "sensitive"})
-        outputs = {}
+        outputs = self.extract_outputs(plan_data)
 
-        # 1) Preferred: planned_values.outputs (has final concrete values)
-        pv_outputs = plan_data.get("planned_values", {}).get("outputs", {})
-        if pv_outputs:
-            outputs = pv_outputs
-
-        # 2) Fallback: output_changes (diff form) → normalize to the same shape
-        elif plan_data.get("output_changes"):
-            outputs = {}
-            for name, oc in plan_data["output_changes"].items():
-                # Prefer the "after" value if present; otherwise keep empty
-                val = oc.get("after")
-                outputs[name] = {
-                    "value": val,
-                    "type": oc.get("type"),
-                    "sensitive": oc.get("sensitive", False),
-                }
-
-        # 3) Legacy/top-level "outputs" if present
-        elif plan_data.get("outputs"):
-            outputs = plan_data["outputs"]
-
-        # outputs = plan_data.get("output_changes", {})
-        # if not outputs:
-        #     outputs = plan_data.get("outputs", {})
-        
         # Extract timestamp - ADD THIS SECTION
         timestamp = plan_data.get("timestamp")
         # Generate summary
@@ -156,8 +131,37 @@ class TerraformPlanParser:
             configuration=configuration,
             summary=summary,
             outputs=outputs,
+            outputs_changed=any(
+                oc.get("actions", ["no-op"]) != ["no-op"]
+                for oc in (plan_data.get("output_changes") or {}).values()
+            ),
             timestamp=timestamp 
         )
+
+    @staticmethod
+    def extract_outputs(plan_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Return outputs as {name: {"value", "type", "sensitive", "unknown"}}.
+
+        Uses planned_values.outputs, then output_changes, then top-level outputs.
+        """
+        changes = plan_data.get("output_changes") or {}
+        source = (
+            (plan_data.get("planned_values") or {}).get("outputs")
+            or changes
+            or plan_data.get("outputs")
+            or {}
+        )
+
+        outputs = {}
+        for name, output in source.items():
+            change = changes.get(name) or {}
+            outputs[name] = {
+                "value": output.get("after") if source is changes else output.get("value"),
+                "type": output.get("type"),
+                "sensitive": bool(output.get("sensitive") or change.get("after_sensitive")),
+                "unknown": change.get("after_unknown") is True,
+            }
+        return outputs
     
     def _validate_plan_format(self, plan_data: Dict[str, Any]) -> None:
         """Validate that the plan data is in expected format"""

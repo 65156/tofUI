@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: python -m pytest -q test_tofui.py
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a report with the action
+        id: tofui
+        uses: ./
+        with:
+          plan-file: has-changes-example.json
+          log-file: has-changes-example.log
+          theme: colorful
+      - name: Check the outputs
+        env:
+          HTML_FILE: ${{ steps.tofui.outputs.html-file }}
+          ARTIFACT_URL: ${{ steps.tofui.outputs.artifact-url }}
+        run: |
+          grep -q 'Outputs (' "$HTML_FILE"
+          test -n "$ARTIFACT_URL"

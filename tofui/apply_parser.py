@@ -10,7 +10,7 @@ import re
 import json
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -89,6 +89,7 @@ class TerraformApplyResult:
     raw_log: str
     terraform_version: Optional[str] = None
     has_changes: bool = False
+    outputs: Dict[str, Any] = field(default_factory=dict)
 
 
 class TerraformApplyParser:
@@ -153,6 +154,9 @@ class TerraformApplyParser:
         # Parse resource operations
         result.resource_operations = self._parse_resource_operations(lines)
         
+        # Parse outputs
+        result.outputs = self._parse_outputs(lines)
+        
         # Parse statistics
         result.statistics = self._parse_apply_statistics(cleaned_log, result.resource_operations)
         
@@ -168,6 +172,60 @@ class TerraformApplyParser:
                              result.statistics.resources_destroyed > 0)
         
         return result
+    
+    def _parse_outputs(self, lines: List[str]) -> Dict[str, Any]:
+        """Parse the "Outputs:" block terraform prints after an apply.
+
+        Values are HCL, so only scalars are decoded; lists, maps and heredocs
+        keep their printed text, with "display_type" naming what they are.
+        """
+        starts = [i for i, line in enumerate(lines) if line.strip() == 'Outputs:']
+        if not starts:
+            return {}
+
+        raw: Dict[str, List[str]] = {}
+        current = None
+        heredoc_end = None
+        for line in lines[starts[-1] + 1:]:
+            if heredoc_end:
+                raw[current].append(line)
+                if line.strip() == heredoc_end:
+                    heredoc_end = None
+                continue
+            match = re.match(r'^([A-Za-z_][\w-]*) = (.*)$', line)
+            if match:
+                current = match.group(1)
+                raw[current] = [match.group(2)]
+            elif not line.strip():
+                continue
+            elif current and re.match(r'^(\s|[\]})])', line):
+                raw[current].append(line)
+            else:
+                break  # past the outputs block
+            heredoc = re.search(r'<<[-~]?(\w+)$', line)
+            if heredoc:
+                heredoc_end = heredoc.group(1)
+
+        return {name: self._parse_output_value('\n'.join(value)) for name, value in raw.items()}
+
+    @staticmethod
+    def _parse_output_value(text: str) -> Dict[str, Any]:
+        """Turn one printed output value into {"value", "sensitive", "display_type"}"""
+        text = text.strip()
+        if text in ('<sensitive>', '(sensitive value)'):
+            return {'value': None, 'sensitive': True}
+
+        heredoc = re.match(r'^<<[-~]?(\w+)\n(.*?)\n?\s*\1$', text, re.DOTALL)
+        if heredoc:
+            return {'value': heredoc.group(2), 'sensitive': False, 'display_type': 'string'}
+        if re.match(r'^(\[|to(list|set)\(|\()', text):
+            return {'value': text, 'sensitive': False, 'display_type': 'list'}
+        if re.match(r'^(\{|tomap\()', text):
+            return {'value': text, 'sensitive': False, 'display_type': 'object'}
+        try:
+            return {'value': json.loads(text), 'sensitive': False}
+        except ValueError:
+            return {'value': text, 'sensitive': False}
     
     def _clean_log_content(self, log_content: str) -> str:
         """Clean log content by removing ANSI escape codes and normalizing"""

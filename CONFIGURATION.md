@@ -59,6 +59,8 @@ tofui plan.json --build-name my-plan --theme maze-auto
 | `maze-dark` | Fixed Maze dark palette (zinc-950 base). |
 | `maze-light` | Fixed Maze light palette (warm off-white surface, blue accents). |
 | `light` | Legacy tofUI light palette. |
+| `colorful` | v1.5 colors, following light/dark like `maze-auto`. The header and buttons are colored by result: yellow = changes, green = no changes, red = error or failed apply, purple = apply. |
+| `colorful-light` / `colorful-dark` | `colorful`, fixed to one mode. |
 
 ---
 
@@ -84,7 +86,9 @@ All report colours and radii are CSS custom properties. You can override individ
 | `--bg-page` | Page background |
 | `--bg-surface` | Card / panel surface background |
 | `--bg-muted` | Group headers, filter chips, secondary backgrounds |
-| `--bg-header` | Report header bar background |
+| `--bg-header` | Report header bar and footer button background |
+| `--header-fg` | Report header and footer button text |
+| `--state-bg` / `--state-fg` | Result card (no changes, error, apply) background and text |
 | `--text-primary` | Main body text |
 | `--text-secondary` | Labels and table text |
 | `--text-muted` | Muted column headers, status text |
@@ -124,7 +128,14 @@ You can control whether the report header and footer render:
 
 ---
 
-## 6. Property Filtering & Display Options
+## 6. Single-File Reports (`embed_log`)
+
+`"embed_log": true` (or `--embed-log`) writes the log into the HTML instead of
+loading a separate `.log` file, so the report also works when opened from disk.
+
+---
+
+## 7. Property Filtering & Display Options
 
 Control which properties are collapsible or hidden by default:
 

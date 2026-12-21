@@ -92,7 +92,53 @@ tofui plan.json \
 ```
 
 Pass `--stdout-tf-log terraform.log` to attach the raw terraform log, which the
-report loads into its **Logs** section.
+report loads into its **Logs** section. The log is trimmed to start at the plan;
+apply and failure logs drop init/refresh lines. Browsers block that loading for
+reports opened from disk, so add `--embed-log` when sharing the HTML as a single file.
+
+## GitHub Action
+
+```yaml
+# Error report when the plan fails
+- id: plan
+  continue-on-error: true
+  run: |
+    set -o pipefail
+    tofu plan -no-color -out=plan.tfplan 2>&1 | tee plan.log
+- if: steps.plan.outcome == 'failure'
+  uses: 65156/tofUI@v2
+  with:
+    exit-code: 1
+    log-file: plan.log
+
+# Apply report
+- uses: 65156/tofUI@v2
+  with:
+    apply-mode: true
+    log-file: apply.log
+    exit-code: 0
+
+# Upload to an S3-compatible bucket and use the signed link
+- uses: 65156/tofUI@v2
+  id: tofui
+  env:
+    AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+    AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  with:
+    plan-file: plan.json
+    upload-artifact: false
+    s3-bucket: my-reports
+    s3-region: auto
+    s3-endpoint-url: https://<account-id>.r2.cloudflarestorage.com
+# → steps.tofui.outputs.html-url
+```
+
+### Releasing the action (maintainers)
+
+1. Tag and push the version (`vX.Y.Z`), then create a GitHub release from it with
+   **Publish this Action to the GitHub Marketplace** ticked. This needs 2FA and
+   acceptance of the Marketplace terms.
+2. Move the major tag: `git tag -f v2 vX.Y.Z && git push -f origin v2`.
 
 ## Dashboard publishing
 
@@ -151,8 +197,10 @@ Run `tofui --help` for the full, authoritative list. Common options:
 | `--config`, `-c` | Path to a configuration JSON file |
 | `--terraform-exit-code {0,1,2}` | 0=no changes, 1=error, 2=changes |
 | `--stdout-tf-log` | Terraform log file (or `-` for stdin) to attach to the report |
+| `--embed-log` | Embed the log in the HTML so the report is one file |
+| `--theme` | Color theme, see [CONFIGURATION.md](CONFIGURATION.md) |
 | `--apply-mode` | Build an apply report from logs instead of a plan JSON |
-| `--s3-bucket` / `--s3-prefix` / `--s3-region` | Upload to S3 |
+| `--s3-bucket` / `--s3-prefix` / `--s3-region` / `--s3-endpoint-url` | Upload to S3 or an S3-compatible store |
 | `--github-repo` / `--github-token` / `--folder` / `--github-branch` / `--github-enterprise-url` | Upload to GitHub Pages |
 | `--dashboard-repo` / `--status` | Publish to a tracking dashboard |
 | `--verbose` / `--debug` | Diagnostic output |

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `colorful`, `colorful-light` and `colorful-dark` themes: the v1.5 colors with a header colored by result.
+- GitHub Action (`action.yml`): builds a report and uploads it as a workflow artifact that opens in the browser.
+- `--embed-log` / `embed_log`: put the log inside the HTML for a single-file report.
+- `--s3-endpoint-url`: upload to S3-compatible stores (R2, B2, MinIO).
+- Outputs now appear in apply reports (from the log) and no-changes reports (from the plan JSON, when given).
+
+### Fixed
+- Error reports showed the full raw log (since 2.0.0); it is trimmed again.
+- OpenTofu plan logs were never trimmed. Apply and early-failure logs now drop init/refresh lines.
+- Error reports without a log file replaced the error output with "Log file not found".
+- Apply reports read from stdin (`--stdout-tf-log -`) had no log.
+- Outputs unknown until apply showed a blank value.
+- Output-only plans said "No changes".
+- `<`, `>` and `&` in values were escaped twice.
+
 ## 2.0.0 — Maze UI Integration & Modernization Release
 
 ### Breaking changes
