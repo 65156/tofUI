@@ -121,7 +121,6 @@ class HTMLGenerator:
         "--bg-page":         "#09090b",   # zinc-950
         "--bg-surface":      "#111113",   # zinc-900-ish
         "--bg-muted":        "#18181b",   # zinc-900
-        "--bg-header":       "var(--bg-muted)",
         # Text
         "--text-primary":    "#fafafa",   # zinc-50
         "--text-secondary":  "#a1a1aa",   # zinc-400
@@ -161,58 +160,10 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    _PALETTE_CREAM = {
-        # Surfaces — warm cream / off-white (Maze light)
-        "--bg-page":         "#f8f7f5",   # warm off-white
-        "--bg-surface":      "#ffffff",
-        "--bg-muted":        "#f3f2ef",   # light cream
-        "--bg-header":       "var(--bg-muted)",
-        # Text
-        "--text-primary":    "#18181b",   # zinc-900
-        "--text-secondary":  "#52525b",   # zinc-600
-        "--text-muted":      "#71717a",   # zinc-500
-        "--text-tertiary":   "#a1a1aa",   # zinc-400
-        # Borders
-        "--border":          "#d4d1cb",   # Maze border-default light
-        "--border-strong":   "#9ca3af",   # grey-400
-        # Accents
-        "--accent-create":   "#2563eb",   # blue-600
-        "--accent-update":   "#d97706",   # amber-600
-        "--accent-delete":   "#dc2626",   # red-600
-        "--accent-replace":  "#6d28d9",   # violet-700
-        "--accent-read":     "#9ca3af",   # grey-400
-        # Action chips
-        "--chip-create-bg":  "#dbeafe",   # blue-100
-        "--chip-create-fg":  "#1e40af",   # blue-800
-        "--chip-update-bg":  "#fef3c7",   # amber-100
-        "--chip-update-fg":  "#92400e",   # amber-800
-        "--chip-delete-bg":  "#fee2e2",   # red-100
-        "--chip-delete-fg":  "#991b1b",   # red-800
-        "--chip-replace-bg": "#ede9fb",   # violet-100
-        "--chip-replace-fg": "#4c1d95",   # violet-900
-        # Diff table rows
-        "--diff-add-bg":     "#dbeafe",
-        "--diff-add-fg":     "#1e40af",
-        "--diff-del-bg":     "#fee2e2",
-        "--diff-del-fg":     "#991b1b",
-        "--diff-mod-bg":     "#fef3c7",
-        "--diff-mod-fg":     "#92400e",
-        # Terminal
-        "--terminal-bg":     "#1e1e1e",
-        "--terminal-fg":     "#d4d4d4",
-        # Shadows / radius
-        "--shadow-sm":       "0 1px 2px rgba(0,0,0,0.06)",
-        "--shadow-md":       "0 4px 16px rgba(0,0,0,0.08)",
-        "--radius-sm":       "4px",
-        "--radius-md":       "6px",
-        "--radius-lg":       "10px",
-    }
-
     _PALETTE_LIGHT = {
         "--bg-page":         "#f8f9fa",
         "--bg-surface":      "#ffffff",
         "--bg-muted":        "#f8f9fa",
-        "--bg-header":       "var(--bg-muted)",
         "--text-primary":    "#212529",
         "--text-secondary":  "#495057",
         "--text-muted":      "#6c757d",
@@ -247,8 +198,20 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    # Header (background, text, stripe) by report status, in light and dark.
-    # Cream keeps a neutral header.
+    # Light's accents on warm surfaces.
+    _PALETTE_CREAM = {
+        **_PALETTE_LIGHT,
+        "--bg-page":         "#f8f7f5",   # warm off-white
+        "--bg-muted":        "#f3f2ef",   # light cream
+        "--text-primary":    "#18181b",   # zinc-900
+        "--text-secondary":  "#52525b",   # zinc-600
+        "--text-muted":      "#71717a",   # zinc-500
+        "--text-tertiary":   "#a1a1aa",   # zinc-400
+        "--border":          "#d4d1cb",
+        "--border-strong":   "#9ca3af",   # grey-400
+    }
+
+    # Header (background, text, stripe) by report status.
     _STATUS_COLORS = {
         "changes":    ("--diff-mod-bg", "--diff-mod-fg", "--accent-update"),
         "no-changes": ("--diff-add-bg", "--diff-add-fg", "--accent-create"),
@@ -290,14 +253,12 @@ class HTMLGenerator:
         theme = self._resolve_theme_name()
         light, dark = self.THEMES[theme]
 
-        status_colors = {}
-        if theme != "cream":
-            bg, fg, accent = self._STATUS_COLORS[status]
-            status_colors = {
-                "--bg-header": f"var({bg})",
-                "--header-fg": f"var({fg})",
-                "--header-accent": f"var({accent})",
-            }
+        bg, fg, accent = self._STATUS_COLORS[status]
+        status_colors = {
+            "--bg-header": f"var({bg})",
+            "--header-fg": f"var({fg})",
+            "--header-accent": f"var({accent})",
+        }
 
         # Explicit token overrides from config win over everything
         overrides = self.config.get("theme_overrides", {})
@@ -1684,9 +1645,9 @@ class HTMLGenerator:
             margin: 0.6rem 0.6rem 0;
             padding: 0.6rem 0.8rem;
             background: var(--bg-header);
-            color: var(--header-fg, var(--text-primary));
+            color: var(--header-fg);
             border: 1px solid var(--border);
-            border-left: 4px solid var(--header-accent, var(--border-strong));
+            border-left: 4px solid var(--header-accent);
             border-radius: var(--radius-md);
         }
 
@@ -2310,7 +2271,7 @@ class HTMLGenerator:
         .footer-buttons { display: flex; gap: 1rem; }
         .footer-btn {
             background: var(--bg-header);
-            color: var(--header-fg, var(--text-primary));
+            color: var(--header-fg);
             border: 1px solid var(--border);
             text-decoration: none;
             padding: 0.5rem 1rem;

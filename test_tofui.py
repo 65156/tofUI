@@ -647,7 +647,12 @@ Releasing state lock. This may take a few moments...
         error = self._run_cli("--terraform-exit-code", "1", "--theme", "dark", stdin="Error: x")
         self.assertIn("--bg-header: var(--diff-del-bg)", error)
         cream = self._run_cli(self.test_plan, "--theme", "cream")
-        self.assertIn("--bg-header: var(--bg-muted)", cream)
+        self.assertIn("--bg-page: #f8f7f5", cream)
+        self.assertIn("--bg-header: var(--diff-mod-bg)", cream)
+        for palette in filter(None, sum(HTMLGenerator.THEMES.values(), ())):
+            self.assertEqual(
+                [palette[f"--accent-{a}"] for a in ("create", "update", "delete")],
+                ["#28a745", "#ffc107", "#dc3545"])  # green, yellow, red everywhere
 
     def test_theme_names_from_2_0_still_work(self):
         def css(theme):

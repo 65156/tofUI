@@ -876,7 +876,7 @@ Examples:
         help=(
             "Report colour theme. 'auto' (default) switches between 'light' and 'dark' "
             "with the embedding page (Maze postMessage) or the OS; "
-            "'cream' is a warm off-white palette with blue accents. "
+            "'cream' is 'light' on warm off-white surfaces. "
             "Overrides the 'theme' key in the config file."
         )
     )

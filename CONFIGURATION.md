@@ -58,9 +58,9 @@ tofui plan.json --build-name my-plan --theme auto
 | `auto` *(default)* | Switches between `light` and `dark`: listens for the parent window's `postMessage` (`{ type: 'theme', value: 'dark'\|'light' }`, sent by Maze UI) and falls back to the OS/browser preference. |
 | `light` | White surfaces with green/yellow/red/purple accents. |
 | `dark` | Near-black surfaces with the same accents. |
-| `cream` | Warm off-white surfaces, blue accents and a neutral header. |
+| `cream` | Warm off-white surfaces with the same accents. |
 
-In `light` and `dark` the header is tinted by result: yellow = changes, green = no changes, red = error or failed apply, purple = apply.
+The header is tinted by result: yellow = changes, green = no changes, red = error or failed apply, purple = apply.
 
 The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`, `maze-light` → `cream`.
 
