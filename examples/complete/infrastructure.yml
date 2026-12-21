@@ -1,0 +1,76 @@
+name: infrastructure
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write   # PR comment
+  id-token: write        # AWS login without stored keys
+
+env:
+  AWS_ROLE: arn:aws:iam::123456789012:role/tofu   # CHANGE
+  AWS_REGION: us-east-1                           # CHANGE
+  BUCKET: my-tofu-reports                         # CHANGE
+
+jobs:
+  tofu:
+    runs-on: ubuntu-latest
+    env:
+      MODE: ${{ github.event_name == 'push' && 'apply' || 'plan' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - run: tofu init -input=false
+
+      # Record the exit code instead of failing, so failures get a report too
+      - name: Run tofu
+        id: tofu
+        run: |
+          set +e
+          if [ "$MODE" = apply ]; then
+            tofu apply -input=false -no-color -auto-approve 2>&1 | tee tofu.log
+            code=${PIPESTATUS[0]}
+          else
+            tofu plan -input=false -no-color -detailed-exitcode -out=plan.tfplan 2>&1 | tee tofu.log
+            code=${PIPESTATUS[0]}
+            if [ "$code" != 1 ]; then tofu show -json plan.tfplan > plan.json; fi
+          fi
+          echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Report
+        id: tofui
+        uses: 65156/tofUI@v2
+        with:
+          build-name: ${{ env.MODE }}-${{ github.run_number }}
+          display-name: Production ${{ env.MODE }}
+          plan-file: plan.json          # ignored for applies and failed plans
+          log-file: tofu.log
+          exit-code: ${{ steps.tofu.outputs.exit-code }}
+          apply-mode: ${{ env.MODE == 'apply' }}
+          config: .github/tofui.json    # see tofui.json in this folder
+          retention-days: 30
+          s3-bucket: ${{ env.BUCKET }}
+          s3-prefix: ${{ github.repository }}
+          s3-region: ${{ env.AWS_REGION }}
+
+      - name: Comment on the PR
+        if: env.MODE == 'plan'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          URL: ${{ steps.tofui.outputs.artifact-url }}
+        run: gh pr comment "$PR" --body "[Plan report]($URL)"
+
+      - name: Fail the job if tofu failed
+        if: steps.tofu.outputs.exit-code == '1'
+        run: exit 1

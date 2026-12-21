@@ -16,6 +16,7 @@ from .parser import TerraformPlanParser
 from .analyzer import PlanAnalyzer
 from .generator import HTMLGenerator
 from .apply_parser import TerraformApplyParser
+from .logs import clean_terraform_logs
 
 
 class ReportUrls(NamedTuple):
@@ -98,70 +99,28 @@ def process_terraform_logs(log_source, output_log_file):
             print(f"Warning: Failed to read log file '{log_source}': {e}", file=sys.stderr)
             return False
     
-    if log_content:
-        try:
-            # Process logs (clean ANSI codes, ensure UTF-8)
-            processed_logs = clean_terraform_logs(log_content)
-            
-            # Write to output log file
-            with open(output_log_file, 'w', encoding='utf-8') as f:
-                f.write(processed_logs)
-            print(f"💾 Terraform logs saved to: {output_log_file}")
-            return True
-        except Exception as e:
-            print(f"Warning: Failed to process/save logs: {e}", file=sys.stderr)
-            return False
-    
-    return False
+    return save_terraform_logs(log_content, output_log_file)
 
 
-def clean_terraform_logs(log_content):
-    """Clean terraform logs by removing ANSI escape codes and ensuring proper formatting"""
-    import re
-    
-    # Remove ANSI escape codes
-    ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-    cleaned = ansi_escape.sub('', log_content)
-    
-    # Ensure proper line endings
-    cleaned = cleaned.replace('\r\n', '\n').replace('\r', '\n')
-    
-    # Remove excessive blank lines
-    cleaned = re.sub(r'\n{3,}', '\n\n', cleaned)
-    
-    # Apply terraform log filtering to start from trigger lines
-    filtered = filter_terraform_logs(cleaned)
-    
-    return filtered.strip()
+def save_terraform_logs(log_content, output_log_file):
+    """Clean a terraform log and write it next to the report"""
+    if not log_content:
+        return False
+    try:
+        with open(output_log_file, 'w', encoding='utf-8') as f:
+            f.write(clean_terraform_logs(log_content))
+        print(f"💾 Terraform logs saved to: {output_log_file}")
+        return True
+    except Exception as e:
+        print(f"Warning: Failed to process/save logs: {e}", file=sys.stderr)
+        return False
 
 
-def filter_terraform_logs(log_content):
-    """Filter terraform logs to start from specific trigger lines and ignore read operations"""
-    lines = log_content.split('\n')
-    
-    # Look for trigger lines to start from
-    trigger_patterns = [
-        'Terraform will perform the following actions:',
-        'Terraform planned the following actions, but then encountered a problem:',
-        'No changes. Your infrastructure matches the configuration.'
-    ]
-    
-    start_index = -1
-    for i, line in enumerate(lines):
-        line_stripped = line.strip()
-        for pattern in trigger_patterns:
-            if pattern in line_stripped:
-                start_index = i
-                break
-        if start_index != -1:
-            break
-    
-    # If no trigger found, return original content
-    if start_index == -1:
-        return log_content
-    
-    # Return content starting from the trigger line
-    return '\n'.join(lines[start_index:])
+def embed_log(args, config, log_file, available):
+    """Put the saved log into the report config when a single-file report is wanted."""
+    if available and (getattr(args, 'embed_log', False) or config.get('embed_log')):
+        with open(log_file, 'r', encoding='utf-8') as f:
+            config['log_text'] = f.read()
 
 
 def handle_no_changes_scenario(args):
@@ -206,6 +165,7 @@ def handle_no_changes_scenario(args):
     if args.stdout_tf_log:
         log_output_file = f"{file_name}.log"
         log_file_available = process_terraform_logs(args.stdout_tf_log, log_output_file)
+        embed_log(args, config, log_output_file, log_file_available)
     
     print("🎨 Generating no-changes report...")
     
@@ -222,14 +182,26 @@ def handle_no_changes_scenario(args):
         resources_total=0
     )
     
+    # A plan with no resource changes still has outputs worth showing
+    plan_data = {}
+    if args.plan_file and os.path.exists(args.plan_file):
+        try:
+            import json
+            with open(args.plan_file, 'r', encoding='utf-8') as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                plan_data = loaded
+        except (OSError, ValueError) as e:
+            print(f"Warning: Could not read outputs from '{args.plan_file}': {e}", file=sys.stderr)
+
     minimal_plan = TerraformPlan(
         terraform_version="99.99",  # fake default version for evaluation
         format_version="1.0",
         planned_values={},
         resource_changes=[],
-        configuration={},
+        configuration=plan_data.get("configuration") or {},
         summary=plan_summary,
-        outputs={}
+        outputs=TerraformPlanParser.extract_outputs(plan_data)
     )
     
     # Create minimal analysis
@@ -365,9 +337,10 @@ def handle_terraform_apply_mode(args):
     
     # Process terraform logs for report display
     log_file_available = False
-    if args.stdout_tf_log and args.stdout_tf_log != '-':
+    if apply_log_content:
         log_output_file = f"{file_name}.log"
-        log_file_available = process_terraform_logs(args.stdout_tf_log, log_output_file)
+        log_file_available = save_terraform_logs(apply_log_content, log_output_file)
+        embed_log(args, config, log_output_file, log_file_available)
     
     print("🎨 Generating apply report...")
     
@@ -473,6 +446,7 @@ def handle_terraform_error(args):
     if args.stdout_tf_log:
         log_output_file = f"{file_name}.log"
         log_file_available = process_terraform_logs(args.stdout_tf_log, log_output_file)
+        embed_log(args, config, log_output_file, log_file_available)
     
     print("🎨 Generating error report...")
     
@@ -700,6 +674,7 @@ def main():
         if args.stdout_tf_log:
             log_output_file = f"{file_name}.log"
             log_file_available = process_terraform_logs(args.stdout_tf_log, log_output_file)
+            embed_log(args, config, log_output_file, log_file_available)
         
         # Process the plan
         print(f"🏗️ Processing terraform plan: {args.plan_file}")
@@ -896,12 +871,12 @@ Examples:
 
     parser.add_argument(
         "--theme",
-        choices=["maze-auto", "auto", "maze-dark", "maze-light", "light"],
+        type=lambda name: HTMLGenerator.THEME_ALIASES.get(name, name),
+        choices=list(HTMLGenerator.THEMES),
         help=(
-            "Report colour theme. "
-            "'maze-auto' (default) follows the Maze UI postMessage + OS preference; "
-            "'maze-dark' / 'maze-light' are static Maze-native palettes; "
-            "'light' is the legacy tofUI light palette. "
+            "Report colour theme. 'auto' (default) switches between 'light' and 'dark' "
+            "with the embedding page (Maze postMessage) or the OS; "
+            "'cream' is 'light' on warm off-white surfaces. "
             "Overrides the 'theme' key in the config file."
         )
     )
@@ -918,6 +893,12 @@ Examples:
         help="Terraform stdout log file or '-' for stdin. Creates a separate .log file for dynamic loading in the HTML report."
     )
     
+    parser.add_argument(
+        "--embed-log",
+        action="store_true",
+        help="Embed the log in the HTML so the report is one self-contained file (use when sharing it as a download or CI artifact)."
+    )
+
     parser.add_argument(
         "--apply-mode",
         action="store_true",
@@ -954,6 +935,11 @@ Examples:
         "--s3-region",
         default="us-east-1",
         help="AWS region (default: us-east-1)"
+    )
+
+    s3_group.add_argument(
+        "--s3-endpoint-url",
+        help="Endpoint of an S3-compatible store, e.g. Cloudflare R2, Backblaze B2 or MinIO (default: AWS S3)"
     )
 
     # GCS options
@@ -1260,10 +1246,24 @@ def upload_to_s3(
 
         # Pin SigV4: boto3 still defaults to SigV2 presigning for S3 in some
         # regions, and regions launched after 2014 reject SigV2 outright.
+        endpoint = (getattr(args, 's3_endpoint_url', None) or '').rstrip('/')
+        client_options = {'signature_version': 's3v4'}
+        if endpoint:
+            client_options['s3'] = {'addressing_style': 'path'}
+        try:
+            # Newer botocore adds checksum headers some S3-compatible stores reject.
+            client_config = Config(request_checksum_calculation='when_required', **client_options)
+        except TypeError:  # older botocore: no such option, and no such headers
+            client_config = Config(**client_options)
         s3_client = boto3.client(
             's3',
             region_name=args.s3_region,
-            config=Config(signature_version='s3v4'),
+            endpoint_url=endpoint or None,
+            config=client_config,
+        )
+        base_url = (
+            f"{endpoint}/{args.s3_bucket}" if endpoint
+            else f"https://{args.s3_bucket}.s3.{args.s3_region}.amazonaws.com"
         )
 
         html_key, json_key, log_key = _object_keys(args, local_file, args.s3_prefix)
@@ -1287,7 +1287,7 @@ def upload_to_s3(
                 )
             print(f"✅ Terraform log uploaded to S3: s3://{args.s3_bucket}/{log_key}")
 
-            log_url = f"https://{args.s3_bucket}.s3.{args.s3_region}.amazonaws.com/{log_key}"
+            log_url = f"{base_url}/{log_key}"
             if signing:
                 log_url = s3_client.generate_presigned_url(
                     'get_object',
@@ -1311,7 +1311,7 @@ def upload_to_s3(
             CacheControl='max-age=3600'
         )
 
-        html_s3_url = f"https://{args.s3_bucket}.s3.{args.s3_region}.amazonaws.com/{html_key}"
+        html_s3_url = f"{base_url}/{html_key}"
         print(f"✅ HTML report uploaded to S3: s3://{args.s3_bucket}/{html_key}")
 
         report_url = html_s3_url
@@ -1343,7 +1343,7 @@ def upload_to_s3(
 
             print(f"✅ JSON plan uploaded to S3: s3://{args.s3_bucket}/{json_key}")
 
-            json_url = f"https://{args.s3_bucket}.s3.{args.s3_region}.amazonaws.com/{json_key}"
+            json_url = f"{base_url}/{json_key}"
             if signing:
                 json_url = s3_client.generate_presigned_url(
                     'get_object',
@@ -1359,9 +1359,10 @@ def upload_to_s3(
 
         # If bucket has website hosting, also show website URL for HTML
         try:
-            s3_client.get_bucket_website(Bucket=args.s3_bucket)
-            website_url = f"http://{args.s3_bucket}.s3-website-{args.s3_region}.amazonaws.com/{html_key}"
-            print(f"🌐 Website URL: {website_url}")
+            if not endpoint:
+                s3_client.get_bucket_website(Bucket=args.s3_bucket)
+                website_url = f"http://{args.s3_bucket}.s3-website-{args.s3_region}.amazonaws.com/{html_key}"
+                print(f"🌐 Website URL: {website_url}")
         except ClientError:
             # Website hosting not enabled, just show the regular S3 URL
             pass
@@ -1412,7 +1413,10 @@ def _gcs_signed_url(blob, expiry: int, content_type: str = "text/html; charset=u
             import google.auth
             import google.auth.transport.requests
 
-            credentials, _ = google.auth.default()
+            # Without a scope, Workload Identity Federation tokens are refused.
+            credentials, _ = google.auth.default(
+                scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
             auth_request = google.auth.transport.requests.Request()
             credentials.refresh(auth_request)
             service_account_email = getattr(credentials, "service_account_email", None)

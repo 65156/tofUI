@@ -4,158 +4,105 @@
 [![Release](https://img.shields.io/github/v/release/65156/tofUI?label=release)](https://github.com/65156/tofUI/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://opensource.org/licenses/MIT)
 
-Beautiful, interactive HTML reports from OpenTofu & Terraform plans.
+Interactive HTML reports from OpenTofu and Terraform plans and applies.
 
-**[Live example report](https://65156.github.io/tofUI/has-changes-example.html)** · more in [examples.md](examples.md)
+**[See the live gallery](https://65156.github.io/tofUI/theme-gallery-example.html)**: every report type in every theme.
 
-## Install
+## Quick start: GitHub Actions
 
-```bash
-brew tap 65156/tofui
-brew install tofui
+Save as `.github/workflows/plan.yml`. This is the minimum; nothing else to set up
+beyond the credentials your providers need.
+
+```yaml
+name: plan
+on: pull_request
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false   # required: the wrapper breaks plan.json
+      - run: |
+          tofu init
+          tofu plan -out=plan.tfplan
+          tofu show -json plan.tfplan > plan.json
+      - uses: 65156/tofUI@v2
+        with:
+          plan-file: plan.json
 ```
 
-> **Homebrew 6.0+** requires trusting third-party taps. If you see
-> `Refusing to load formula … from untrusted tap`, run `brew trust 65156/tofui`
-> and re-run the install.
+**Result:** a report link in the job summary that opens in the browser. The report is
+stored as a GitHub artifact.
 
-<details>
-<summary>Other install methods</summary>
+For Terraform, use `hashicorp/setup-terraform` with `terraform_wrapper: false`.
 
-```bash
-# Homebrew, without tapping first
-brew install 65156/tofui/tofui
+Anyone who can read the repository can open the report, and plans can contain sensitive
+values.
 
-# pip (from PyPI) — generating reports needs no dependencies at all
-pip install tofui
+## Other setups
 
-# pip (latest from GitHub)
-pip install git+https://github.com/65156/tofUI.git
-```
+Each folder has the files to copy and a short README:
 
-Publishing backends are opt-in, so a plain install stays dependency-free.
-Add only what you use:
+| Setup | |
+|---|---|
+| [AWS S3](examples/aws-s3/), [S3-compatible](examples/s3-compatible/), [Google Cloud Storage](examples/google-cloud-storage/) | Private bucket, signed links |
+| [GitHub Pages](examples/github-pages/), [dashboard](examples/dashboard/) | A site for one or many repositories |
+| [Complete pipeline](examples/complete/) | Plan, apply and error reports, PR comments, bucket and config file |
 
-| Extra | Installs | Needed for |
-|---|---|---|
-| `tofui[s3]` | boto3 | `--s3-bucket` |
-| `tofui[gcs]` | google-cloud-storage | `--gcs-bucket` |
-| `tofui[ghpages]` | requests | `--github-repo` |
-| `tofui[dashboard]` | requests | `--dashboard-repo` |
+All action inputs are in [action.yml](action.yml).
+
+## Quick start: command line
 
 ```bash
-pip install 'tofui[gcs]'          # one backend
-pip install 'tofui[s3,ghpages]'   # or combine
+brew install 65156/tofui/tofui             # or: pip install tofui
+tofu plan -out=plan.tfplan                 # or: terraform plan ...
+tofu show -json plan.tfplan > plan.json    # or: terraform show ...
+tofui plan.json --build-name my-plan       # writes my-plan.html
 ```
 
-</details>
+Homebrew 6.0+ may refuse the untrusted tap: run `brew trust 65156/tofui` and retry.
 
-## Usage
+Uploading from the command line needs an extra, for example `pip install 'tofui[s3]'`:
 
-**1. Produce a plan JSON** with OpenTofu or Terraform:
+| Extra | Needed for |
+|---|---|
+| `s3` | `--s3-bucket` (AWS S3, Cloudflare R2, Backblaze B2, MinIO) |
+| `gcs` | `--gcs-bucket` |
+| `ghpages` | `--github-repo` |
+| `dashboard` | `--dashboard-repo` |
 
-```bash
-# OpenTofu
-tofu plan -out=plan.tfplan
-tofu show -json plan.tfplan > plan.json
+## Documentation
 
-# Terraform
-terraform plan -out=plan.tfplan
-terraform show -json plan.tfplan > plan.json
-```
-
-**2. Generate the report** (`--build-name` sets the output filename):
-
-```bash
-tofui plan.json --build-name my-plan
-```
-
-**3. Open it:**
-
-```bash
-open my-plan.html
-```
-
-That's the whole workflow. For S3/GCS/GitHub Pages uploads, dashboard publishing,
-CI/CD, and configuration, see **[examples.md](examples.md)**.
-
-### Hosting reports on a private bucket
-
-Upload to a private S3 or GCS bucket and get a signed link to share on a PR —
-no public hosting required:
-
-```bash
-# GCS (requires: pip install 'tofui[gcs]')
-tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
-  --gcs-bucket my-project-tf-plan-reports --gcs-prefix plans/pr-42
-
-# S3
-tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
-  --s3-bucket my-tf-plan-reports --s3-prefix plans/pr-42
-```
-
-Both upload with `Content-Type: text/html` so the report renders in the browser
-rather than downloading, and print a signed URL valid for `--signed-url-expiry`
-(default `7d`, which is the maximum both providers allow). Pass `--no-signed-url`
-for a public bucket where a plain object URL is enough.
-
-When `--stdout-tf-log` is used, the terraform log is uploaded and signed
-alongside the report automatically, and the report is pointed at that signed URL
-— so the log terminal works from the bucket with nothing extra to configure. The
-log lands next to the report, so a single signed report link stays self-sufficient.
-
-Signing GCS URLs needs a key to sign with: either a service-account key via
-`GOOGLE_APPLICATION_CREDENTIALS`, or `roles/iam.serviceAccountTokenCreator` on
-the active identity so tofUI can sign through the IAM API (e.g. under Workload
-Identity Federation).
-
-### Getting the URLs back out in CI
-
-`--export-vars-file` writes a sourceable shell file with wherever the report
-ended up:
-
-```bash
-tofui plan.json --build-name "pr-42-$GITHUB_SHA" \
-  --gcs-bucket my-project-tf-plan-reports \
-  --export-vars-file tofui_vars.sh
-
-. ./tofui_vars.sh
-gh pr comment 42 --body "[Plan report]($TOFUI_HTML_URL)"
-```
-
-It sets `TOFUI_HTML_URL`, `TOFUI_JSON_URL`, `TOFUI_LOG_URL` and
-`TOFUI_HTML_FILE` (the local report on disk). Every variable is always defined,
-empty when that artefact was not published, so sourcing the file is safe under
-`set -u`. It is written for every backend — GCS, S3, GitHub Pages — and when no
-backend ran at all, in which case `TOFUI_HTML_FILE` is the only value set.
-
-## Theming & Presets
-
-tofUI supports dynamic theming (`maze-auto`, `maze-dark`, `maze-light`, `light`) and custom CSS token overrides.
-
-- **CLI Theme Selection**:
-  ```bash
-  tofui plan.json --build-name my-plan --theme maze-dark
-  ```
-- **Embedding in Maze UI / iframes** using the bundled preset:
-  ```bash
-  PRESET=$(python -c "import tofui.presets, os; print(os.path.join(os.path.dirname(tofui.presets.__file__), 'tofui_maze_embed.json'))")
-  tofui plan.json --build-name my-plan --config "$PRESET"
-  ```
-
-For the complete guide on configuration options, presets, section visibility, and all CSS token keys, see **[CONFIGURATION.md](CONFIGURATION.md)**.
+| Doc | Covers |
+|---|---|
+| [examples/](examples/) | Ready-to-copy setups, from minimal to complete |
+| [Command line](examples/command-line/) | Report types, logs, uploads and other CI systems |
+| [CONFIGURATION.md](CONFIGURATION.md) | Themes, presets and config file |
+| [DASHBOARD.md](DASHBOARD.md) | Tracking reports across repositories |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes |
 
 ## Contributing
 
 ```bash
-git clone https://github.com/65156/tofUI.git
-cd tofUI
+git clone https://github.com/65156/tofUI.git && cd tofUI
 python -m venv venv && source venv/bin/activate
 pip install -e '.[dev]'
-python test_tofui.py
+python -m pytest test_tofui.py
+python scripts/build_theme_gallery.py   # after a visual change
 ```
 
-Then fork, branch, and open a pull request.
+<details>
+<summary>Releasing (maintainers)</summary>
+
+1. Set `__version__` in `tofui/__init__.py` and rename "Unreleased" in the changelog.
+2. Push the tag `vX.Y.Z`. This publishes to PyPI.
+3. Create a GitHub release from the tag with **Publish this Action to the GitHub
+   Marketplace** ticked (needs 2FA and the Marketplace terms).
+4. Move the major tag: `git tag -f v2 vX.Y.Z && git push -f origin v2`.
+
+</details>
 
 ## License
 

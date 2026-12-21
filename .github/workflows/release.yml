@@ -1,11 +1,12 @@
 name: Release to PyPI
 
-# Publishes on a version tag (v1.4.4). Run manually with `dry_run` to build and
+# Publishes on a full version tag (v1.4.4), not on the moving major tag (v2)
+# that GitHub Action users pin to. Run manually with `dry_run` to build and
 # check the artifacts without publishing.
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       dry_run:

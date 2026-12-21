@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.1.0
+
+### Changed
+- Themes are now `auto` (default), `light`, `dark` and `cream`. All of them use the v1.5 green, yellow, red and purple accents, with the header tinted by result. The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`, `maze-light` → `cream`.
+- `auto` in light mode, including the Maze embed preset, now uses `light` instead of the cream palette.
+- The header and result banner are rounded cards that match the resource rows.
+- Errors are one line each, the same size as output rows. The full detail is in the log below.
+- Apply reports: resource operations are plain lines, the same size as output rows, showing action, status and time. Changes that did not complete in a failed apply now say "failed" instead of "running".
+
+### Added
+- GitHub Action (`action.yml`): builds a report and uploads it as a workflow artifact that opens in the browser.
+- `examples/`: ready-to-copy setups for each storage option and a complete pipeline.
+- `--embed-log` / `embed_log`: put the log inside the HTML for a single-file report.
+- `--s3-endpoint-url`: upload to S3-compatible stores (R2, B2, MinIO).
+- Outputs now appear in apply reports (from the log) and no-changes reports (from the plan JSON, when given).
+
+### Fixed
+- The apply duration printed by the command line added up operations that ran in parallel.
+- Google Cloud Storage links could not be signed with Workload Identity Federation.
+- Error reports showed the full raw log (since 2.0.0); it is trimmed again.
+- OpenTofu plan logs were never trimmed. Apply and early-failure logs now drop init/refresh lines.
+- Error reports without a log file replaced the error output with "Log file not found".
+- Apply reports read from stdin (`--stdout-tf-log -`) had no log.
+- Outputs unknown until apply showed a blank value.
+- Failed-apply reports printed a raw Python object instead of the error, and missed errors in boxed (`│`) output.
+- Output-only plans said "No changes".
+- `<`, `>` and `&` in values were escaped twice.
+
+### Removed
+- The standalone example reports; the theme gallery replaces them.
+- The Timing section of apply reports; each operation shows its own time.
+- The `display.expand_all_default` config key, which never had any effect.
+
 ## 2.0.0 — Maze UI Integration & Modernization Release
 
 ### Breaking changes

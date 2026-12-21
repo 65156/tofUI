@@ -12,6 +12,7 @@ import html
 from . import __version__
 from .parser import ActionType  # at top of file if not already imported
 from .analyzer import PlanAnalysis, AnalyzedResourceChange, PropertyChange, ActionType
+from .logs import clean_terraform_logs
 
 
 class HTMLGenerator:
@@ -115,12 +116,11 @@ class HTMLGenerator:
     # Derived from the Maze UI index.css design tokens where possible so that
     # tofUI looks native inside a Maze iframe (or standalone).
 
-    _PALETTE_MAZE_DARK = {
-        # Surfaces — zinc-950 base (Maze dark)
+    _PALETTE_DARK = {
+        # Surfaces — zinc-950 base, matching Maze dark
         "--bg-page":         "#09090b",   # zinc-950
         "--bg-surface":      "#111113",   # zinc-900-ish
         "--bg-muted":        "#18181b",   # zinc-900
-        "--bg-header":       "#27272a",   # zinc-800 (overlay)
         # Text
         "--text-primary":    "#fafafa",   # zinc-50
         "--text-secondary":  "#a1a1aa",   # zinc-400
@@ -129,28 +129,27 @@ class HTMLGenerator:
         # Borders
         "--border":          "#2a2a2f",   # Maze border-default
         "--border-strong":   "#52525b",   # zinc-600
-        # Accents (Terraform action colours)
-        "--accent-create":   "#3b82f6",   # blue-500  (Maze --success)
-        "--accent-update":   "#f59e0b",   # amber-500 (Maze --warning)
-        "--accent-delete":   "#ef4444",   # red-500   (Maze --error)
-        "--accent-replace":  "#7c3aed",   # violet-600 (Maze --brand-primary)
-        "--accent-read":     "#52525b",   # zinc-600
-        # Action chips
-        "--chip-create-bg":  "#0c1a2e",   # Maze --success-bg
-        "--chip-create-fg":  "#93c5fd",   # blue-300
-        "--chip-update-bg":  "#1c1000",   # Maze --warning-bg
-        "--chip-update-fg":  "#fcd34d",   # amber-300
-        "--chip-delete-bg":  "#1f0808",   # Maze --error-bg
-        "--chip-delete-fg":  "#fca5a5",   # red-300
-        "--chip-replace-bg": "#1a0a3d",   # Maze --info-bg
-        "--chip-replace-fg": "#c4b5fd",   # violet-300
-        # Diff table rows
-        "--diff-add-bg":     "#0c1a2e",
-        "--diff-add-fg":     "#93c5fd",
-        "--diff-del-bg":     "#1f0808",
-        "--diff-del-fg":     "#fca5a5",
-        "--diff-mod-bg":     "#1c1000",
-        "--diff-mod-fg":     "#fcd34d",
+        # Action accents, chips and diffs — tofUI green/yellow/red/purple
+        "--accent-create":   "#28a745",
+        "--accent-update":   "#ffc107",
+        "--accent-delete":   "#dc3545",
+        "--accent-replace":  "#8957e5",
+        "--accent-read":     "#6c757d",
+        "--chip-create-bg":  "#0f2a18",
+        "--chip-create-fg":  "#7ee2a0",
+        "--chip-update-bg":  "#2e2405",
+        "--chip-update-fg":  "#ffda18",
+        "--chip-delete-bg":  "#331317",
+        "--chip-delete-fg":  "#f5a3ab",
+        "--chip-replace-bg": "#231739",
+        "--chip-replace-fg": "#c9b3f0",
+        "--bg-header-apply": "#231739",
+        "--diff-add-bg":     "#0f2a18",
+        "--diff-add-fg":     "#7ee2a0",
+        "--diff-del-bg":     "#331317",
+        "--diff-del-fg":     "#f5a3ab",
+        "--diff-mod-bg":     "#2e2405",
+        "--diff-mod-fg":     "#ffda18",
         # Terminal
         "--terminal-bg":     "#010409",
         "--terminal-fg":     "#e6edf3",
@@ -162,60 +161,10 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    _PALETTE_MAZE_LIGHT = {
-        # Surfaces — warm cream / off-white (Maze light)
-        "--bg-page":         "#f8f7f5",   # warm off-white
-        "--bg-surface":      "#ffffff",
-        "--bg-muted":        "#f3f2ef",   # light cream
-        "--bg-header":       "#4b5563",   # grey-600
-        # Text
-        "--text-primary":    "#18181b",   # zinc-900
-        "--text-secondary":  "#52525b",   # zinc-600
-        "--text-muted":      "#71717a",   # zinc-500
-        "--text-tertiary":   "#a1a1aa",   # zinc-400
-        # Borders
-        "--border":          "#d4d1cb",   # Maze border-default light
-        "--border-strong":   "#9ca3af",   # grey-400
-        # Accents
-        "--accent-create":   "#2563eb",   # blue-600
-        "--accent-update":   "#d97706",   # amber-600
-        "--accent-delete":   "#dc2626",   # red-600
-        "--accent-replace":  "#6d28d9",   # violet-700
-        "--accent-read":     "#9ca3af",   # grey-400
-        # Action chips
-        "--chip-create-bg":  "#dbeafe",   # blue-100
-        "--chip-create-fg":  "#1e40af",   # blue-800
-        "--chip-update-bg":  "#fef3c7",   # amber-100
-        "--chip-update-fg":  "#92400e",   # amber-800
-        "--chip-delete-bg":  "#fee2e2",   # red-100
-        "--chip-delete-fg":  "#991b1b",   # red-800
-        "--chip-replace-bg": "#ede9fb",   # violet-100
-        "--chip-replace-fg": "#4c1d95",   # violet-900
-        # Diff table rows
-        "--diff-add-bg":     "#dbeafe",
-        "--diff-add-fg":     "#1e40af",
-        "--diff-del-bg":     "#fee2e2",
-        "--diff-del-fg":     "#991b1b",
-        "--diff-mod-bg":     "#fef3c7",
-        "--diff-mod-fg":     "#92400e",
-        # Terminal
-        "--terminal-bg":     "#1e1e1e",
-        "--terminal-fg":     "#d4d4d4",
-        # Shadows / radius
-        "--shadow-sm":       "0 1px 2px rgba(0,0,0,0.06)",
-        "--shadow-md":       "0 4px 16px rgba(0,0,0,0.08)",
-        "--radius-sm":       "4px",
-        "--radius-md":       "6px",
-        "--radius-lg":       "10px",
-    }
-
-    # Legacy light palette — kept for backwards compatibility with old configs
-    # that don't specify a theme name.
-    _PALETTE_LIGHT_LEGACY = {
+    _PALETTE_LIGHT = {
         "--bg-page":         "#f8f9fa",
         "--bg-surface":      "#ffffff",
         "--bg-muted":        "#f8f9fa",
-        "--bg-header":       "#4b5563",
         "--text-primary":    "#212529",
         "--text-secondary":  "#495057",
         "--text-muted":      "#6c757d",
@@ -235,6 +184,7 @@ class HTMLGenerator:
         "--chip-delete-fg":  "#9b2c2c",
         "--chip-replace-bg": "#f2ecfa",
         "--chip-replace-fg": "#4d2d8a",
+        "--bg-header-apply": "#ddd0f3",   # as strong as the --diff-* header colours
         "--diff-add-bg":     "#d4edda",
         "--diff-add-fg":     "#155724",
         "--diff-del-bg":     "#f8d7da",
@@ -250,89 +200,108 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
+    # Light's accents on warm surfaces.
+    _PALETTE_CREAM = {
+        **_PALETTE_LIGHT,
+        "--bg-page":         "#f8f7f5",   # warm off-white
+        "--bg-muted":        "#f3f2ef",   # light cream
+        "--text-primary":    "#18181b",   # zinc-900
+        "--text-secondary":  "#52525b",   # zinc-600
+        "--text-muted":      "#71717a",   # zinc-500
+        "--text-tertiary":   "#a1a1aa",   # zinc-400
+        "--border":          "#d4d1cb",
+        "--border-strong":   "#9ca3af",   # grey-400
+    }
+
+    # Header (background, text) by report status.
+    _STATUS_COLORS = {
+        "changes":    ("--diff-mod-bg", "--diff-mod-fg"),
+        "no-changes": ("--diff-add-bg", "--diff-add-fg"),
+        "error":      ("--diff-del-bg", "--diff-del-fg"),
+        "apply":      ("--bg-header-apply", "--chip-replace-fg"),
+    }
+
+    # theme name → (light palette, dark palette); one of them is None for a static theme.
+    THEMES = {
+        "auto":  (_PALETTE_LIGHT, _PALETTE_DARK),
+        "light": (_PALETTE_LIGHT, None),
+        "dark":  (None, _PALETTE_DARK),
+        "cream": (_PALETTE_CREAM, None),
+    }
+    # 2.0.0 names, still accepted so existing pipelines keep working.
+    THEME_ALIASES = {"maze-auto": "auto", "maze-dark": "dark", "maze-light": "cream"}
+
     def _resolve_theme_name(self) -> str:
-        """Return the canonical theme name from config.
+        """Return a THEMES key from config; unknown names give auto.
 
-        Accepts:
-          "auto" | "maze-auto"  → "maze-auto"  (default)
-          "maze-dark"           → "maze-dark"
-          "maze-light"          → "maze-light"
-          "light"               → "light"
-          <dict>                → "light" (legacy override-dict format, vars merged later)
-          <anything else>       → "maze-auto"
+        An old-format override dict under "theme" selects the light palette.
         """
-        raw = self.config.get("theme", "maze-auto")
+        raw = self.config.get("theme", "auto")
         if isinstance(raw, dict):
-            # Old format: {"theme": {"--bg-page": "#fff", ...}}
-            # Treat as legacy light with the dict values as overrides.
-            return "light-legacy-dict"
-        aliases = {"auto": "maze-auto"}
-        return aliases.get(raw, raw) if raw in ("auto", "maze-dark", "maze-light", "maze-auto", "light") else "maze-auto"
+            return "light"
+        raw = self.THEME_ALIASES.get(raw, raw)
+        return raw if raw in self.THEMES else "auto"
 
-    def _get_theme_vars_css(self) -> str:
+    def _get_theme_vars_css(self, status: str) -> str:
         """Emit CSS custom-property blocks for the selected theme.
 
-        For static themes (maze-dark, maze-light, light) a single :root{} block
-        is returned.
+        status is a _STATUS_COLORS key and sets the header colour.
 
-        For maze-auto: the light palette is the :root default; the dark palette
-        is applied via both:
-          1. @media (prefers-color-scheme: dark)  — OS/browser default
-          2. :root[data-theme="dark"]             — explicit override from Maze
-             postMessage (see _get_theme_script)
-        The light palette is also pinned via :root[data-theme="light"] so that
-        an explicit "light" message from Maze always wins over the OS setting.
+        Static themes get a single :root{} block. For auto the light
+        palette is the :root default and the dark one applies via both
+        @media (prefers-color-scheme: dark) and :root[data-theme="dark"], the
+        explicit override set from Maze's postMessage (see _get_theme_script).
         """
         theme = self._resolve_theme_name()
+        light, dark = self.THEMES[theme]
 
-        def _props(palette: dict, extra_overrides: dict = None) -> str:
-            merged = {**palette, **(extra_overrides or {})}
-            return "\n    ".join(f"{k}: {v};" for k, v in merged.items())
+        bg, fg = self._STATUS_COLORS[status]
+        status_colors = {
+            "--bg-header": f"var({bg})",
+            "--header-fg": f"var({fg})",
+        }
 
-        # Collect any explicit token overrides from config (theme_overrides key)
+        # Explicit token overrides from config win over everything
         overrides = self.config.get("theme_overrides", {})
         # Backwards-compat: old configs put the dict directly under "theme"
         if isinstance(self.config.get("theme"), dict):
             overrides = {**self.config["theme"], **overrides}
+        # Header text was always white before --header-fg existed
+        if "--bg-header" in overrides:
+            overrides = {"--header-fg": "#fff", **overrides}
 
-        if theme == "maze-dark":
-            return f":root {{\n    {_props(self._PALETTE_MAZE_DARK, overrides)}\n}}"
+        def _props(palette: dict) -> str:
+            merged = {**palette, **status_colors, **overrides}
+            return "\n    ".join(f"{k}: {v};" for k, v in merged.items())
 
-        if theme == "maze-light":
-            return f":root {{\n    {_props(self._PALETTE_MAZE_LIGHT, overrides)}\n}}"
+        if not (light and dark):
+            return f":root {{\n    {_props(light or dark)}\n}}"
 
-        if theme in ("light", "light-legacy-dict"):
-            return f":root {{\n    {_props(self._PALETTE_LIGHT_LEGACY, overrides)}\n}}"
-
-        # maze-auto: light base, dark via media query + data-theme attribute
-        light_props = _props(self._PALETTE_MAZE_LIGHT, overrides)
-        dark_props  = _props(self._PALETTE_MAZE_DARK,  overrides)
         return f""":root {{
-    {light_props}
+    {_props(light)}
 }}
 
 /* Explicit Maze postMessage override — dark */
 :root[data-theme="dark"] {{
-    {dark_props}
+    {_props(dark)}
 }}
 
 /* OS/browser preference fallback when no explicit data-theme is set */
 @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) {{
-        {dark_props}
+        {_props(dark)}
     }}
 }}"""
 
     def _get_theme_script(self) -> str:
-        """Return inline JS for maze-auto theme only.
+        """Return inline JS for the auto theme only.
 
         Listens for Maze's postMessage: { type: 'theme', value: 'dark'|'light' }
         and applies it as a data-theme attribute on <html>, which the CSS then
         picks up immediately.  Sets the initial value from localStorage so the
         theme is stable across page loads without waiting for a message.
         """
-        theme = self._resolve_theme_name()
-        if theme != "maze-auto":
+        if not all(self.THEMES[self._resolve_theme_name()]):
             return ""
         return """
         // ── tofUI Maze theme bridge ──────────────────────────────────────────
@@ -371,7 +340,7 @@ class HTMLGenerator:
             """
         
         # Add outputs section if available
-        outputs_section = self._generate_outputs_section(analysis)
+        outputs_section = self._generate_outputs_section(analysis.plan.outputs, analysis.plan.configuration)
 
         # sections.header / sections.footer booleans (default true)
         sections = self.config.get("sections", {})
@@ -379,7 +348,7 @@ class HTMLGenerator:
         show_footer = sections.get("footer", True)
             
         # Add terminal section for logs (empty unless a log was produced)
-        terminal_section = self._generate_terminal_section_placeholder()
+        terminal_section = self._generate_log_section()
             
         theme_script = self._get_theme_script()
         return f"""<!DOCTYPE html>
@@ -389,14 +358,14 @@ class HTMLGenerator:
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>tofUI - {html.escape(self.plan_name)}</title>
         <style>
-            {self._get_theme_vars_css()}
+            {self._get_theme_vars_css("changes" if analysis.plan.summary.has_changes or analysis.plan.outputs_changed else "no-changes")}
             {self._get_embedded_css()}
         </style>
         {f'<script>{theme_script}</script>' if theme_script else ''}
     </head>
     <body>
         <div class="container">
-            {self._generate_header(analysis) if show_header else ''}
+            {self._generate_header(analysis.plan.terraform_version) if show_header else ''}
             {content_body}
             {outputs_section}
             {terminal_section}
@@ -409,19 +378,20 @@ class HTMLGenerator:
             const planData = {js_data};
             {self._generate_log_url_js()}
 
-            {self._get_embedded_javascript()}
+            {self._get_log_javascript()}
+        {self._get_embedded_javascript()}
         </script>
     </body>
     </html>"""
     
-    def _generate_header(self, analysis: PlanAnalysis) -> str:
-        """Generate the report header"""
+    def _generate_header(self, terraform_version: Optional[str] = None) -> str:
+        """Generate the report header, shared by every report type"""
         formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
         
         # Build version string only if not default value
         version_str = ""
-        if analysis.plan.terraform_version and analysis.plan.terraform_version != "99.99":
-            version_str = f"<strong>Version:</strong> {html.escape(analysis.plan.terraform_version)} • "
+        if terraform_version and terraform_version != "99.99":
+            version_str = f"<strong>Version:</strong> {html.escape(terraform_version)} • "
         
         return f"""
         <div class="header">
@@ -442,7 +412,6 @@ class HTMLGenerator:
         
         # Get configuration settings
         config_properties = self.config.get("properties", {})
-        config_display = self.config.get("display", {})
         
         available_properties = config_properties.get("available_to_hide", sorted(analysis.all_property_names))[:5]
         hidden_by_default = config_properties.get("hidden_by_default", [])
@@ -694,23 +663,26 @@ class HTMLGenerator:
     
     def _generate_no_changes_content(self, analysis: PlanAnalysis) -> str:
         """Generate content for a plan with no changes — clean minimal layout."""
-        return """
+        title, body = "No changes", "Your infrastructure matches the configuration."
+        if analysis.plan.outputs_changed:
+            title, body = "No resource changes", "Only output values will change."
+        return f"""
         <div class="state-card state-card--nochange">
             <div class="state-card__icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
             </div>
-            <h2 class="state-card__title">No changes</h2>
-            <p class="state-card__body">Your infrastructure matches the configuration.</p>
+            <h2 class="state-card__title">{title}</h2>
+            <p class="state-card__body">{body}</p>
         </div>
         """
 
-    def _generate_outputs_section(self, analysis: PlanAnalysis) -> str:
+    def _generate_outputs_section(self, outputs: Optional[Dict[str, Any]], configuration: Dict[str, Any]) -> str:
         """Generate the outputs section if outputs are available"""
-        if not hasattr(analysis.plan, 'outputs') or not analysis.plan.outputs:
+        if not outputs:
             return ""
         
         outputs_html = ""
-        for name, output in analysis.plan.outputs.items():
+        for name, output in outputs.items():
             # Handle sensitive outputs
             if output.get('sensitive', False):
                 details_html = """
@@ -738,7 +710,7 @@ class HTMLGenerator:
                 formatted_value, display_mode = analyzer.format_value_for_display(value)
                 
                 # Infer type from the actual value instead of relying on 'type' field
-                output_type = self._infer_output_type(value, analysis.plan.configuration, name)
+                output_type = output.get('display_type') or self._infer_output_type(value, configuration, name)
                 
                 # Generate appropriate HTML based on content type
                 def generate_output_value_html(value, mode):
@@ -752,6 +724,9 @@ class HTMLGenerator:
                         return f'<pre class="complex-value">{html.escape(value)}</pre>'
                 
                 value_html = generate_output_value_html(formatted_value, display_mode)
+                if output.get('unknown'):
+                    output_type = "unknown"
+                    value_html = '<em class="known-after-apply">known after apply</em>'
                 
                 details_html = f"""
                 <div class="property-changes">
@@ -773,7 +748,7 @@ class HTMLGenerator:
                 """
             
             outputs_html += f"""
-            <div class="resource-change read collapsed" data-action="read" data-address="output_{name}">
+            <div class="resource-change read collapsed" data-action="read" data-address="output_{html.escape(name)}">
                 <div class="resource-header" onclick="toggleResource(this)">
                     <span class="resource-address">{html.escape(name)}</span>
                     <span class="toggle-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
@@ -791,7 +766,7 @@ class HTMLGenerator:
         <div class="resource-groups">
             <div class="resource-group" data-resource-type="outputs">
                 <div class="group-header">
-                    <h3>Outputs ({len(analysis.plan.outputs)} items)</h3>
+                    <h3>Outputs ({len(outputs)} item{'' if len(outputs) == 1 else 's'})</h3>
                 </div>
                 <div class="group-resources">
                     {outputs_html}
@@ -868,7 +843,8 @@ class HTMLGenerator:
         
         # Process plan error data
         if plan_error_data:
-            raw_output += plan_error_data + "\n"
+            # The log already tells the story; don't append a whole plan JSON to it
+            raw_output = raw_output or plan_error_data
             try:
                 # Try to parse as JSON first (might be terraform JSON error format)
                 import json
@@ -1118,7 +1094,7 @@ class HTMLGenerator:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>tofUI Error Report - {html.escape(self.plan_name)}</title>
     <style>
-        {self._get_theme_vars_css()}
+        {self._get_theme_vars_css("error")}
         {self._get_embedded_css()}
         {self._get_error_specific_css()}
     </style>
@@ -1126,7 +1102,7 @@ class HTMLGenerator:
 </head>
 <body>
     <div class="container">
-        {self._generate_error_header() if show_header else ''}
+        {self._generate_header() if show_header else ''}
         {self._generate_error_content(processed_errors)}
         {self._generate_footer() if show_footer else ''}
         {self._generate_watermark()}
@@ -1134,23 +1110,13 @@ class HTMLGenerator:
     
     <script>
         {self._generate_log_url_js()}
+        {self._get_log_javascript()}
         {self._get_error_specific_javascript()}
     </script>
 </body>
 </html>"""
         
         return html_content
-    
-    def _generate_error_header(self) -> str:
-        """Generate the error report header — neutral, no red gradient."""
-        formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
-        
-        return f"""
-        <div class="header">
-            <div class="plan-name"><strong>{html.escape(self.plan_name)}</strong></div>
-            <div class="meta-info"><strong>Generated:</strong> {formatted_time}</div>
-        </div>
-        """
     
     def _generate_error_content(self, processed_errors: Dict[str, Any]) -> str:
         """Generate the main error content section"""
@@ -1169,40 +1135,24 @@ class HTMLGenerator:
         if processed_errors['has_errors']:
             content += self._generate_errors_section(processed_errors['errors'])
         
-        # Terminal block for stack trace — always shown when raw_output is present
-        if processed_errors['raw_output']:
-            content += self._generate_error_terminal_section(processed_errors['raw_output'])
+        content += self._generate_log_section(clean_terraform_logs(processed_errors['raw_output']))
         
         return content
     
     def _generate_errors_section(self, errors: List[Dict[str, str]]) -> str:
-        """Generate the errors section — clean error cards, no emoji."""
+        """Generate the errors section — one line per error; the log has the detail."""
         errors_html = ""
         
         for i, error in enumerate(errors):
-            error_detail = html.escape(error['detail']) if error['detail'] else ""
-            error_message = html.escape(error['message'])
-            file_info = html.escape(error.get('file', ''))
-            resource_info = html.escape(error.get('resource', ''))
-
-            meta_html = ""
-            if file_info:
-                meta_html += f'<span class="error-card__meta">{file_info}</span>'
-            if resource_info:
-                meta_html += f'<span class="error-card__meta">{resource_info}</span>'
-
-            detail_html = ""
-            if error_detail:
-                detail_html = f'<pre class="error-card__trace">{error_detail}</pre>'
+            # Plain (-no-color) output keeps the prefix, boxed output does not
+            message = error['message']
+            if message.startswith('Error: '):
+                message = message[len('Error: '):]
             
             errors_html += f"""
             <div class="error-card">
-                <div class="error-card__header">
-                    <span class="error-card__index">E{i+1}</span>
-                    <span class="error-card__message">{error_message}</span>
-                </div>
-                {f'<div class="error-card__meta-row">{meta_html}</div>' if meta_html else ''}
-                {detail_html}
+                <span class="error-card__index">E{i+1}</span>
+                <span class="error-card__message">{html.escape(message)}</span>
             </div>
             """
         
@@ -1241,45 +1191,35 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_terminal_section_placeholder(self) -> str:
-        """Generate terminal section with auto-loading logs.
+    def _generate_log_section(self, inline_log: str = "") -> str:
+        """Generate the log terminal, or nothing when there is no log.
 
-        Returns nothing when no log was produced. The pane loads its content by
-        fetching a log at runtime, so rendering it without one left the report
-        showing "Log file not found in any expected location" — a failure
-        message for something that was never asked for.
+        The log is written into the page when it is at hand (inline_log, or
+        log_text from --embed-log). Otherwise data-autoload tells the script to
+        fetch the .log file published next to the report.
         """
-        if not self.log_file_available:
+        text = inline_log or self.config.get('log_text', '')
+        if text:
+            pre = f'<pre id="terminal-output" class="terminal-output">{html.escape(text)}</pre>'
+        elif self.log_file_available:
+            pre = '<pre id="terminal-output" class="terminal-output" data-autoload>Loading logs...</pre>'
+        else:
             return ""
-        return """
+        return f"""
         <div class="terminal-section">
             <div class="terminal-header">
                 <h3>Logs</h3>
                 <button class="copy-btn" onclick="copyToClipboard('terminal-output')">Copy</button>
             </div>
             <div class="terminal-container">
-                <pre id="terminal-output" class="terminal-output">Loading logs...</pre>
-            </div>
-        </div>
-        """
-
-    def _generate_error_terminal_section(self, raw_output: str) -> str:
-        """Terminal block for error reports — always rendered when there is output."""
-        escaped = html.escape(raw_output)
-        return f"""
-        <div class="terminal-section">
-            <div class="terminal-header">
-                <h3>Stack trace</h3>
-                <button class="copy-btn" onclick="copyToClipboard('terminal-output')">Copy</button>
-            </div>
-            <div class="terminal-container">
-                <pre id="terminal-output" class="terminal-output">{escaped}</pre>
+                {pre}
             </div>
         </div>
         """
     
     def _generate_apply_html(self, apply_result) -> str:
         """Generate complete HTML for apply report"""
+        from .apply_parser import ApplyResult
 
         sections = self.config.get("sections", {})
         show_header = sections.get("header", True)
@@ -1293,40 +1233,31 @@ class HTMLGenerator:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>tofUI Apply Report - {html.escape(self.plan_name)}</title>
     <style>
-        {self._get_theme_vars_css()}
+        {self._get_theme_vars_css("error" if apply_result.result == ApplyResult.FAILED else "apply")}
         {self._get_embedded_css()}
+        {self._get_error_specific_css()}
         {self._get_apply_specific_css()}
     </style>
     {f'<script>{theme_script}</script>' if theme_script else ''}
 </head>
 <body>
     <div class="container">
-        {self._generate_apply_header(apply_result) if show_header else ''}
+        {self._generate_header() if show_header else ''}
         {self._generate_apply_content(apply_result)}
-        {self._generate_terminal_section_placeholder()}
+        {self._generate_log_section()}
         {self._generate_footer() if show_footer else ''}
         {self._generate_watermark()}
     </div>
     
     <script>
         {self._generate_log_url_js()}
+        {self._get_log_javascript()}
         {self._get_apply_specific_javascript()}
     </script>
 </body>
 </html>"""
         
         return html_content
-    
-    def _generate_apply_header(self, apply_result) -> str:
-        """Generate the apply report header — neutral, no coloured gradient."""
-        formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
-        
-        return f"""
-        <div class="header">
-            <div class="plan-name"><strong>{html.escape(self.plan_name)}</strong></div>
-            <div class="meta-info"><strong>Generated:</strong> {formatted_time}</div>
-        </div>
-        """
     
     def _generate_apply_content(self, apply_result) -> str:
         """Generate the main apply content section"""
@@ -1339,18 +1270,31 @@ class HTMLGenerator:
         
         # Add resource operations section if there are operations
         if apply_result.resource_operations:
-            content += self._generate_resource_operations_section(apply_result.resource_operations)
+            content += self._generate_resource_operations_section(
+                apply_result.resource_operations, failed=apply_result.result == ApplyResult.FAILED
+            )
         
         # Add errors section if there are errors
-        if apply_result.errors:
-            content += self._generate_apply_errors_section(apply_result.errors)
+        if apply_result.errors or apply_result.exit_code == 1:
+            # Same extractor as plan errors: it handles boxed output and keeps the detail
+            errors = self._extract_errors_from_text(clean_terraform_logs(apply_result.raw_log))
+            content += self._generate_errors_section(errors or [
+                {'message': e.error_message, 'detail': ''} for e in apply_result.errors
+            ])
         
-        # Add timing section if available
-        if apply_result.timing and apply_result.timing.total_duration:
-            content += self._generate_timing_section(apply_result.timing)
+        content += self._generate_outputs_section(apply_result.outputs, {})
         
         return content
     
+    @staticmethod
+    def _format_duration(duration) -> str:
+        """Format a timedelta like "1m 5s"; empty when missing or zero."""
+        if not duration:
+            return ""
+        minutes, seconds = divmod(int(duration.total_seconds()), 60)
+        hours, minutes = divmod(minutes, 60)
+        return " ".join(f"{n}{unit}" for n, unit in ((hours, "h"), (minutes, "m"), (seconds, "s")) if n)
+
     def _generate_apply_summary_section(self, apply_result) -> str:
         """Generate the apply summary section — muted/neutral stat pills, no emoji."""
         from .apply_parser import ApplyResult
@@ -1379,7 +1323,7 @@ class HTMLGenerator:
             title = "Apply status unknown"
             subtitle = "The apply operation completed with unknown status."
             css_class = "state-card--nochange"
-        
+
         stats_html = ""
         if apply_result.statistics:
             stats = apply_result.statistics
@@ -1410,45 +1354,35 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_resource_operations_section(self, resource_operations) -> str:
-        """Generate the resource operations section"""
+    def _generate_resource_operations_section(self, resource_operations, failed: bool = False) -> str:
+        """One plain line per operation: address, action, status, time.
+
+        failed: the apply failed, so a change that never completed failed too.
+        """
         if not resource_operations:
             return ""
-        
+
         operations_html = ""
         for op in resource_operations:
-            # Determine status label (text only, no emoji)
-            status_labels = {
-                "completed":   "done",
-                "in_progress": "running",
-                "failed":      "failed",
-            }
-            status_label = status_labels.get(op.status, op.status)
-            status_class = op.status if op.status in status_labels else "unknown"
-            
-            duration_html = ""
-            if op.duration:
-                duration_html = f"<span class='operation-duration'>({op.duration})</span>"
-            
+            action = op.action.value
+            if op.status == "completed" or action in ("refreshing", "reading"):
+                status_class, status = "completed", "done"
+            elif op.status == "failed" or failed:
+                status_class, status = "failed", "failed"
+            else:
+                status_class, status = "in_progress", "unfinished"
+
+            duration = self._format_duration(op.duration)
+            address = html.escape(op.resource_address)
             operations_html += f"""
-            <div class="resource-change {op.action.value} collapsed" data-action="{op.action.value}" data-address="{html.escape(op.resource_address)}">
-                <div class="resource-header" onclick="toggleResource(this)">
-                    <span class="resource-address">{html.escape(op.resource_address)}</span>
-                    <span class="action-label">{op.action.value}</span>
-                    <span class="status-badge status-badge--{status_class}">{status_label}</span>
-                    {duration_html}
-                    <span class="toggle-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
-                </div>
-                <div class="resource-details">
-                    <div class="operation-details">
-                        <p><strong>Action:</strong> {op.action.value}</p>
-                        <p><strong>Status:</strong> {op.status}</p>
-                        {f"<p><strong>Duration:</strong> {op.duration}</p>" if op.duration else ""}
-                    </div>
-                </div>
+            <div class="operation-row" data-address="{address}">
+                <span class="resource-address" title="{address}">{address}</span>
+                <span class="operation-action">{action}</span>
+                <span class="operation-status"><span class="status-badge status-badge--{status_class}">{status}</span></span>
+                <span class="operation-duration">{duration}</span>
             </div>
             """
-        
+
         return f"""
         <div class="resource-groups">
             <div class="resource-group" data-resource-type="operations">
@@ -1462,119 +1396,39 @@ class HTMLGenerator:
         </div>
         """
     
-    def _generate_apply_errors_section(self, errors) -> str:
-        """Generate the errors section for apply reports — matches error-card style."""
-        if not errors:
-            return ""
-        
-        errors_html = ""
-        for i, error in enumerate(errors):
-            error_message = html.escape(error.message) if hasattr(error, 'message') else html.escape(str(error))
-            error_details = html.escape(error.details) if hasattr(error, 'details') and error.details else ""
-            
-            detail_html = ""
-            if error_details:
-                detail_html = f'<pre class="error-card__trace">{error_details}</pre>'
-            
-            errors_html += f"""
-            <div class="error-card">
-                <div class="error-card__header">
-                    <span class="error-card__index">E{i+1}</span>
-                    <span class="error-card__message">{error_message}</span>
-                </div>
-                {detail_html}
-            </div>
-            """
-        
-        return f"""
-        <div class="resource-groups">
-            <div class="resource-group" data-resource-type="errors">
-                <div class="group-header">
-                    <h3>Errors ({len(errors)})</h3>
-                </div>
-                <div class="group-resources">
-                    {errors_html}
-                </div>
-            </div>
-        </div>
-        """
-    
-    def _generate_timing_section(self, timing) -> str:
-        """Generate the timing section"""
-        if not timing:
-            return ""
-        
-        timing_html = ""
-        if timing.total_duration:
-            timing_html += f"<p><strong>Total duration:</strong> {timing.total_duration}</p>"
-        if hasattr(timing, 'start_time') and timing.start_time:
-            timing_html += f"<p><strong>Started:</strong> {timing.start_time}</p>"
-        if hasattr(timing, 'end_time') and timing.end_time:
-            timing_html += f"<p><strong>Completed:</strong> {timing.end_time}</p>"
-        
-        if not timing_html:
-            return ""
-        
-        return f"""
-        <div class="timing-section">
-            <h3>Timing</h3>
-            <div class="timing-details">
-                {timing_html}
-            </div>
-        </div>
-        """
-    
     def _get_apply_specific_css(self) -> str:
         """Get CSS specific to apply reports"""
         return """
-        .action-label {
-            font-size: 0.8rem;
+        /* Same size as output and error rows; fixed columns keep the labels aligned */
+        .operation-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 36px;
+            padding: 0.45rem 0.7rem;
+            margin-bottom: 0.3rem;
             background: var(--bg-muted);
-            padding: 0.2rem 0.5rem;
+            border: 1px solid var(--border);
             border-radius: var(--radius-sm);
-            color: var(--text-secondary);
-            margin-left: auto;
-            margin-right: 0.5rem;
         }
+        .operation-action, .operation-status, .operation-duration {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            line-height: 1rem;
+            color: var(--text-secondary);
+        }
+        .operation-action   { width: 4.5rem; }
+        .operation-status   { width: 5rem; }
+        .operation-duration { width: 3.5rem; text-align: right; }
 
         .status-badge {
-            font-size: 0.75rem;
-            padding: 0.15rem 0.5rem;
+            padding: 0.1rem 0.4rem;
             border-radius: var(--radius-sm);
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
         }
         .status-badge--completed  { background: var(--diff-add-bg); color: var(--diff-add-fg); }
         .status-badge--failed     { background: var(--diff-del-bg); color: var(--diff-del-fg); }
         .status-badge--in_progress{ background: var(--diff-mod-bg); color: var(--diff-mod-fg); }
-        .status-badge--unknown    { background: var(--bg-muted);    color: var(--text-muted); }
-        
-        .operation-duration {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-left: 0.5rem;
-        }
-        
-        .operation-details {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
-            padding: 1rem;
-        }
-        
-        .timing-section {
-            padding: 1.5rem 2rem;
-            border-bottom: 1px solid var(--border);
-        }
-        
-        .timing-section h3 {
-            margin: 0 0 1rem 0;
-            color: var(--text-secondary);
-        }
-        
-        .timing-details {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-        }
         """
     
     def _get_apply_specific_javascript(self) -> str:
@@ -1589,71 +1443,6 @@ class HTMLGenerator:
             autoLoadLogs();
         });
         
-        function autoLoadLogs() {
-            // Try different log locations based on environment
-            const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
-                // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
-                `${baseName}.log`,  // Local: same directory
-                `../logs/${baseName}.log`,  // GitHub Pages: logs folder
-                `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
-        }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
-            if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
-                return;
-            }
-            
-            fetch(urls[index])
-                .then(response => {
-                    if (!response.ok) throw new Error('Not found');
-                    return response.text();
-                })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
-        }
-        
         function toggleResource(header) {
             const resourceChange = header.closest('.resource-change');
             resourceChange.classList.toggle('collapsed');
@@ -1665,27 +1454,6 @@ class HTMLGenerator:
                 resource.classList.add('collapsed');
             });
         }
-        
-        function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
-            navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
-                const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
-                btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
-            }).catch(function(err) {
-                console.error('Could not copy text: ', err);
-                alert('Failed to copy to clipboard');
-            });
-        }
         """
 
     def _get_error_specific_css(self) -> str:
@@ -1693,25 +1461,19 @@ class HTMLGenerator:
         return """
         /* Error card layout */
         .error-card {
-            border: 1px solid var(--border);
-            border-left: 4px solid var(--accent-delete);
-            border-radius: var(--radius-md);
-            margin-bottom: 1rem;
-            overflow: hidden;
-            background: var(--bg-surface);
-        }
-
-        .error-card__header {
             display: flex;
-            align-items: baseline;
-            gap: 0.75rem;
-            padding: 0.85rem 1rem;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 36px;
+            padding: 0.45rem 0.7rem;
+            margin-bottom: 0.3rem;
             background: var(--bg-muted);
-            border-bottom: 1px solid var(--border);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
         }
 
         .error-card__index {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
             font-size: 0.75rem;
             font-weight: 600;
             color: var(--accent-delete);
@@ -1719,43 +1481,10 @@ class HTMLGenerator:
         }
 
         .error-card__message {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
-            color: var(--text-primary);
-            word-break: break-word;
-        }
-
-        .error-card__meta-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            border-bottom: 1px solid var(--border);
-            background: var(--bg-surface);
-        }
-
-        .error-card__meta {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
             font-size: 0.8rem;
-            color: var(--text-muted);
-            background: var(--bg-muted);
-            padding: 0.1rem 0.4rem;
-            border-radius: var(--radius-sm);
-        }
-
-        .error-card__trace {
-            margin: 0;
-            padding: 1rem;
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.85rem;
-            color: var(--terminal-fg);
-            background: var(--terminal-bg);
-            white-space: pre-wrap;
-            word-break: break-word;
-            overflow-x: auto;
-            max-height: 300px;
-            overflow-y: auto;
-            line-height: 1.45;
+            font-weight: 500;
+            color: var(--text-primary);
+            overflow-wrap: anywhere;
         }
         """
     
@@ -1768,95 +1497,9 @@ class HTMLGenerator:
             autoLoadLogs();
         });
         
-        function autoLoadLogs() {
-            // Try different log locations based on environment
-            const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
-                // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
-                `${baseName}.log`,  // Local: same directory
-                `../logs/${baseName}.log`,  // GitHub Pages: logs folder
-                `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
-        }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
-            if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\\\nTried:\\\\n' + urls.join('\\\\n');
-                return;
-            }
-            
-            fetch(urls[index])
-                .then(response => {
-                    if (!response.ok) throw new Error('Not found');
-                    return response.text();
-                })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
-        }
-        
         function toggleResource(header) {
             const resourceChange = header.closest('.resource-change');
             resourceChange.classList.toggle('collapsed');
-        }
-        
-        function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
-            navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
-                const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
-                btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
-            }).catch(function(err) {
-                console.error('Could not copy text: ', err);
-                alert('Failed to copy to clipboard');
-            });
         }
         """
 
@@ -1947,10 +1590,17 @@ class HTMLGenerator:
         }
 
         .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.2rem 1rem;
+            margin: 0.6rem 0.6rem 0;
+            padding: 0.6rem 0.8rem;
             background: var(--bg-header);
-            color: #fff;
-            padding: 1rem;
-            text-align: center;
+            color: var(--header-fg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
         }
 
         .known-after-apply {
@@ -1965,23 +1615,22 @@ class HTMLGenerator:
         }
 
         .plan-name {
-            margin: 0;
-            font-size: 1.2rem;
-            font-weight: 300;
-            margin-bottom: 0.3rem;
+            font-size: 1rem;
+            overflow-wrap: anywhere;
         }
 
         .meta-info {
-            opacity: 0.9;
-            font-size: 0.85rem;
-            font-weight: 300;
+            opacity: 0.85;
+            font-size: 0.78rem;
         }
 
         /* State card — shared by no-changes, error, apply summary */
         .state-card {
-            padding: 2rem;
+            margin: 0.6rem 0.6rem 0;
+            padding: 1.5rem;
             text-align: center;
-            border-bottom: 1px solid var(--border);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
         }
         .state-card__icon {
             display: flex;
@@ -2574,7 +2223,8 @@ class HTMLGenerator:
         .footer-buttons { display: flex; gap: 1rem; }
         .footer-btn {
             background: var(--bg-header);
-            color: #fff;
+            color: var(--header-fg);
+            border: 1px solid var(--border);
             text-decoration: none;
             padding: 0.5rem 1rem;
             border-radius: var(--radius-sm);
@@ -2962,87 +2612,50 @@ class HTMLGenerator:
             // Re-apply filters after sorting
             applyFilters();
         }
-        
+        """
+
+    def _get_log_javascript(self) -> str:
+        """Log loading and copy helpers, shared by every report type"""
+        return """
         function autoLoadLogs() {
+            const terminal = document.querySelector('#terminal-output[data-autoload]');
+            if (!terminal) return;  // no log, or already in the page
+
             // Try different log locations based on environment
             const baseName = window.location.pathname.split('/').pop().replace('.html', '');
-            
-            const logUrls = [
+            tryLoadLog(terminal, [
                 // Explicit URL (e.g. a signed bucket URL) wins when provided
-                ...(typeof TOFUI_LOG_URL !== 'undefined' && TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
+                ...(TOFUI_LOG_URL ? [TOFUI_LOG_URL] : []),
                 `${baseName}.log`,  // Local: same directory
                 `../logs/${baseName}.log`,  // GitHub Pages: logs folder
                 `logs/${baseName}.log`  // Alternative GitHub Pages path
-            ];
-            
-            tryLoadLog(logUrls, 0);
+            ], 0);
         }
-        
-        function filterTerraformLogs(logContent) {
-            const lines = logContent.split('\\n');
-            
-            // Look for trigger lines to start from
-            const triggerPatterns = [
-                'Terraform will perform the following actions:',
-                'Terraform planned the following actions, but then encountered a problem:',
-                'No changes. Your infrastructure matches the configuration.'
-            ];
-            
-            let startIndex = -1;
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                for (const pattern of triggerPatterns) {
-                    if (line.includes(pattern)) {
-                        startIndex = i;
-                        break;
-                    }
-                }
-                if (startIndex !== -1) break;
-            }
-            
-            // If no trigger found, return original content
-            if (startIndex === -1) {
-                return logContent;
-            }
-            
-            // Return content starting from the trigger line
-            return lines.slice(startIndex).join('\\n');
-        }
-        
-        function tryLoadLog(urls, index) {
+
+        function tryLoadLog(terminal, urls, index) {
             if (index >= urls.length) {
-                document.getElementById('terminal-output').textContent = 
-                    'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
+                terminal.textContent = window.location.protocol === 'file:'
+                    ? 'Browsers block loading a separate log file for reports opened from disk.\\nOpen the .log file directly, or generate the report with --embed-log.'
+                    : 'Error: Log file not found in any expected location\\nTried:\\n' + urls.join('\\n');
                 return;
             }
-            
+
             fetch(urls[index])
                 .then(response => {
                     if (!response.ok) throw new Error('Not found');
                     return response.text();
                 })
-                .then(data => {
-                    const filteredData = filterTerraformLogs(data);
-                    document.getElementById('terminal-output').textContent = filteredData;
-                })
-                .catch(() => tryLoadLog(urls, index + 1));
+                .then(text => { terminal.textContent = text; })
+                .catch(() => tryLoadLog(terminal, urls, index + 1));
         }
-        
+
         function copyToClipboard(elementId) {
-            const element = document.getElementById(elementId);
-            const text = element.textContent;
-            
+            const text = document.getElementById(elementId).textContent;
+
             navigator.clipboard.writeText(text).then(function() {
-                // Show feedback
                 const btn = document.querySelector('.copy-btn');
-                const originalText = btn.textContent;
                 btn.textContent = 'Copied!';
-                btn.style.background = '#6c757d';
-                
-                setTimeout(function() {
-                    btn.textContent = originalText;
-                    btn.style.background = '#6c757d';
-                }, 2000);
+                setTimeout(function() { btn.textContent = 'Copy'; }, 2000);
             }).catch(function(err) {
                 console.error('Could not copy text: ', err);
                 alert('Failed to copy to clipboard');

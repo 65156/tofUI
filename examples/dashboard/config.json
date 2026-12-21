@@ -1,0 +1,18 @@
+{
+  "status_types": {
+    "terraform_plan": {
+      "name": "Terraform Plan",
+      "mappings": {
+        "0": {"label": "No Changes", "emoji": "✅", "color": "#1a7f37"},
+        "1": {"label": "Error", "emoji": "❌", "color": "#cf222e"},
+        "2": {"label": "Has Changes", "emoji": "🔄", "color": "#0969da"}
+      }
+    }
+  },
+  "repositories": {
+    "myorg/infrastructure": {
+      "display_name": "Infrastructure",
+      "folders": ["production"]
+    }
+  }
+}

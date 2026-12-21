@@ -1,141 +1,94 @@
-# tofUI Configuration Guide
+# tofUI Configuration
 
-This guide covers all configuration options, presets, theme customizations, and section visibility for tofUI reports.
+No config file is needed. To change something, pass a JSON file with `--config` (or the
+action's `config` input). Every key is optional.
 
----
+**Minimum**, for example to fix the theme:
 
-## 1. Using a Config File
-
-Pass your JSON configuration file using the `--config` / `-c` flag:
-
-```bash
-tofui plan.json --build-name my-plan --config tofui_config.json
+```json
+{ "theme": "dark" }
 ```
 
----
-
-## 2. Bundled Presets
-
-`tofui` includes pre-configured preset files inside the package:
-
-| Preset | Description |
-|---|---|
-| `tofui_maze_embed.json` | Optimized for embedding in Maze UI / iframes (`theme: "maze-auto"`, header/footer suppressed). |
-| `tofui_light.json` | Standalone light theme with all sections visible (`theme: "maze-light"`). |
-
-### Loading a Bundled Preset via CLI
-
-```bash
-# Maze UI Embed preset
-PRESET=$(python -c "import tofui.presets, os; print(os.path.join(os.path.dirname(tofui.presets.__file__), 'tofui_maze_embed.json'))")
-tofui plan.json --build-name my-plan --config "$PRESET"
-
-# Standalone Light preset
-PRESET=$(python -c "import tofui.presets, os; print(os.path.join(os.path.dirname(tofui.presets.__file__), 'tofui_light.json'))")
-tofui plan.json --build-name my-plan --config "$PRESET"
-```
-
----
-
-## 3. Theme Selection (`theme` & `--theme`)
-
-You can set the theme name via the CLI flag `--theme` or inside your config JSON:
-
-```bash
-tofui plan.json --build-name my-plan --theme maze-auto
-```
+**Everything:**
 
 ```json
 {
-  "theme": "maze-auto"
-}
-```
-
-### Supported Theme Names
-
-| Theme Name | Description |
-|---|---|
-| `maze-auto` / `auto` *(default)* | Automatic theme adaptation: listens for Maze UI parent window `postMessage` (`{ type: 'theme', value: 'dark'|'light' }`) and falls back to OS/browser dark mode preference. |
-| `maze-dark` | Fixed Maze dark palette (zinc-950 base). |
-| `maze-light` | Fixed Maze light palette (warm off-white surface, blue accents). |
-| `light` | Legacy tofUI light palette. |
-
----
-
-## 4. Custom CSS Property Overrides
-
-All report colours and radii are CSS custom properties. You can override individual tokens using `theme_overrides` in your config JSON:
-
-```json
-{
-  "theme": "maze-auto",
+  "theme": "auto",
   "theme_overrides": {
-    "--bg-page": "#0d1117",
-    "--bg-surface": "#161b22",
-    "--text-primary": "#e6edf3"
-  }
-}
-```
-
-### Complete Theme Keys Reference
-
-| CSS Property | Purpose |
-|---|---|
-| `--bg-page` | Page background |
-| `--bg-surface` | Card / panel surface background |
-| `--bg-muted` | Group headers, filter chips, secondary backgrounds |
-| `--bg-header` | Report header bar background |
-| `--text-primary` | Main body text |
-| `--text-secondary` | Labels and table text |
-| `--text-muted` | Muted column headers, status text |
-| `--text-tertiary` | Watermark, decorative borders |
-| `--border` | Default hairline border |
-| `--border-strong` | Stronger border (table headers, active borders) |
-| `--accent-create` | Create action stripe |
-| `--accent-update` | Update action stripe |
-| `--accent-delete` | Delete action stripe |
-| `--accent-replace` | Replace action stripe |
-| `--accent-read` | Read action stripe |
-| `--chip-create-bg` / `--chip-create-fg` | Create action filter chip |
-| `--chip-update-bg` / `--chip-update-fg` | Update action filter chip |
-| `--chip-delete-bg` / `--chip-delete-fg` | Delete action filter chip |
-| `--chip-replace-bg` / `--chip-replace-fg` | Replace action filter chip |
-| `--diff-add-bg` / `--diff-add-fg` | Addition diff row highlight |
-| `--diff-del-bg` / `--diff-del-fg` | Deletion diff row highlight |
-| `--diff-mod-bg` / `--diff-mod-fg` | Modification diff row highlight |
-| `--terminal-bg` / `--terminal-fg` | Terminal code block background and text |
-
----
-
-## 5. Section Visibility (`sections`)
-
-You can control whether the report header and footer render:
-
-```json
-{
-  "sections": {
-    "header": false,
-    "footer": false
-  }
-}
-```
-
-*Note: The unified watermark (`tofui-watermark`) is always rendered at the bottom for attribution.*
-
----
-
-## 6. Property Filtering & Display Options
-
-Control which properties are collapsible or hidden by default:
-
-```json
-{
+    "--accent-create": "#0a7d33",
+    "--radius-md": "0"
+  },
+  "sections": { "header": true, "footer": false },
+  "embed_log": true,
   "properties": {
     "available_to_hide": ["tags", "tags_all", "timeouts"],
     "hidden_by_default": ["tags_all"]
-  },
-  "display": {
-    "expand_all_default": false
   }
 }
 ```
+
+| Key | Purpose |
+|---|---|
+| `theme` | Theme name, below. `--theme` overrides it. |
+| `theme_overrides` | Replace individual CSS tokens, below. |
+| `sections` | Set `header` or `footer` to `false` to hide it. The tofUI credit line always shows. |
+| `embed_log` | Put the log inside the HTML. Same as `--embed-log`. |
+| `properties.available_to_hide` | Properties offered in the "Hide properties" menu (first 5). |
+| `properties.hidden_by_default` | Which of those start hidden. |
+
+## Themes
+
+See them in the [theme gallery](https://65156.github.io/tofUI/theme-gallery-example.html).
+
+| Theme | Description |
+|---|---|
+| `auto` *(default)* | `light` or `dark`, from the embedding page or the OS/browser setting |
+| `light` | White surfaces |
+| `dark` | Near-black surfaces |
+| `cream` | Warm off-white surfaces |
+
+All themes use green for create, yellow for update, red for delete and purple for
+replace. The header is tinted by result: yellow = changes, green = no changes,
+red = error or failed apply, purple = apply.
+
+The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`,
+`maze-light` → `cream`.
+
+### Embedding in an iframe
+
+With `auto`, the parent page can switch the theme (Maze UI does this):
+
+```js
+iframe.contentWindow.postMessage({ type: 'theme', value: 'dark' }, '*')  // or 'light'
+```
+
+### Presets
+
+Two config files ship in the package:
+
+| Preset | Description |
+|---|---|
+| `tofui_maze_embed.json` | For iframes: `auto` theme, no header or footer |
+| `tofui_light.json` | `light` theme, all sections |
+
+```bash
+PRESETS=$(python -c "import tofui.presets, os; print(os.path.dirname(tofui.presets.__file__))")
+tofui plan.json --build-name my-plan --config "$PRESETS/tofui_maze_embed.json"
+```
+
+## CSS tokens
+
+Set any of these in `theme_overrides`:
+
+| Token | Purpose |
+|---|---|
+| `--bg-page`, `--bg-surface`, `--bg-muted` | Page, card, and row/group backgrounds |
+| `--bg-header`, `--header-fg` | Header and footer button background and text |
+| `--bg-header-apply` | Default header background of apply reports |
+| `--text-primary`, `--text-secondary`, `--text-muted`, `--text-tertiary` | Text, from strongest to faintest |
+| `--border`, `--border-strong` | Borders |
+| `--accent-{create,update,delete,replace,read}` | Resource row stripes |
+| `--chip-{create,update,delete,replace}-{bg,fg}` | Filter chips |
+| `--diff-{add,del,mod}-{bg,fg}` | Added, removed and changed values |
+| `--terminal-bg`, `--terminal-fg` | Log |
+| `--radius-{sm,md,lg}`, `--shadow-{sm,md}` | Corners and shadows |

@@ -524,15 +524,12 @@ class PlanAnalyzer:
                     pass  # not actually JSON—fall through
 
             # Non-JSON strings: normal handling
-            escaped = (value
-                    .replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;"))
-            if "\n" in escaped:
-                return escaped, "complex"
-            if len(escaped) > 100:
-                return escaped, "long_simple"
-            return escaped, "simple"
+            # (returned unescaped: the HTML generator escapes on output)
+            if "\n" in value:
+                return value, "complex"
+            if len(value) > 100:
+                return value, "long_simple"
+            return value, "simple"
 
         # Fallback scalars
         s = str(value)

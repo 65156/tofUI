@@ -1,0 +1,109 @@
+name: "tofUI Plan Report"
+description: "Turn OpenTofu and Terraform plans and applies into interactive HTML reports"
+author: "65156"
+branding:
+  icon: "file-text"
+  color: "yellow"
+
+inputs:
+  plan-file:
+    description: "Plan JSON from `tofu show -json` / `terraform show -json`. Required unless apply-mode is true or exit-code is 1."
+  build-name:
+    description: "Report name, used for the output file and artifact. Must be unique per job in a matrix."
+    default: "tofui-${{ github.job }}-${{ github.run_number }}"
+  display-name:
+    description: "Title shown in the report (default: build-name)"
+  log-file:
+    description: "Plan or apply log to show in the report. Required for apply-mode, and for error details when exit-code is 1."
+  exit-code:
+    description: "Exit code of the run: 0 no changes, 1 error, 2 changes. Required for apply-mode."
+  apply-mode:
+    description: "Set to true to build an apply report from log-file"
+    default: "false"
+  theme:
+    description: "auto (default), light, dark or cream"
+  config:
+    description: "Path to a tofUI configuration JSON file"
+  embed-log:
+    description: "Embed the log in the HTML so the report is a single file"
+    default: "true"
+  upload-artifact:
+    description: "Upload the report as a workflow artifact and link it in the job summary"
+    default: "true"
+  retention-days:
+    description: "Artifact retention in days (0 uses the repository default)"
+    default: "0"
+  s3-bucket:
+    description: "Also upload to this S3 or S3-compatible bucket. Credentials come from the standard AWS environment variables."
+  s3-prefix:
+    description: "S3 key prefix"
+  s3-region:
+    description: "S3 region (default: us-east-1)"
+  s3-endpoint-url:
+    description: "Endpoint of an S3-compatible store such as Cloudflare R2, Backblaze B2 or MinIO"
+  gcs-bucket:
+    description: "Also upload to this Google Cloud Storage bucket. Uses Application Default Credentials."
+  gcs-prefix:
+    description: "GCS object prefix"
+  signed-url-expiry:
+    description: "Lifetime of signed bucket links, e.g. 2h or 7d (default and maximum: 7d)"
+
+outputs:
+  html-file:
+    description: "Path of the generated report on the runner"
+    value: ${{ steps.report.outputs.html-file }}
+  html-url:
+    description: "Bucket URL of the report (empty without a bucket)"
+    value: ${{ steps.report.outputs.html-url }}
+  log-url:
+    description: "Bucket URL of the log (empty without a bucket and log)"
+    value: ${{ steps.report.outputs.log-url }}
+  artifact-url:
+    description: "URL of the workflow artifact (empty when upload-artifact is false)"
+    value: ${{ steps.artifact.outputs.artifact-url }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Generate report
+      id: report
+      shell: bash
+      # Inputs go through env, never into the script text, so they cannot inject shell.
+      env:
+        INPUT_PLAN_FILE: ${{ inputs.plan-file }}
+        INPUT_BUILD_NAME: ${{ inputs.build-name }}
+        INPUT_DISPLAY_NAME: ${{ inputs.display-name }}
+        INPUT_LOG_FILE: ${{ inputs.log-file }}
+        INPUT_EXIT_CODE: ${{ inputs.exit-code }}
+        INPUT_APPLY_MODE: ${{ inputs.apply-mode }}
+        INPUT_THEME: ${{ inputs.theme }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_EMBED_LOG: ${{ inputs.embed-log }}
+        INPUT_S3_BUCKET: ${{ inputs.s3-bucket }}
+        INPUT_S3_PREFIX: ${{ inputs.s3-prefix }}
+        INPUT_S3_REGION: ${{ inputs.s3-region }}
+        INPUT_S3_ENDPOINT_URL: ${{ inputs.s3-endpoint-url }}
+        INPUT_GCS_BUCKET: ${{ inputs.gcs-bucket }}
+        INPUT_GCS_PREFIX: ${{ inputs.gcs-prefix }}
+        INPUT_SIGNED_URL_EXPIRY: ${{ inputs.signed-url-expiry }}
+        TOFUI_BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"
+
+    - name: Upload report
+      id: artifact
+      if: inputs.upload-artifact == 'true'
+      # v7 + archive: false stores the bare HTML, so the link opens in the browser
+      uses: actions/upload-artifact@v7
+      with:
+        archive: false
+        path: ${{ steps.report.outputs.html-file }}
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+
+    - name: Link report in the job summary
+      if: inputs.upload-artifact == 'true'
+      shell: bash
+      env:
+        ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        REPORT_FILE: ${{ steps.report.outputs.html-file }}
+      run: echo "[$(basename "$REPORT_FILE" .html) report]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
