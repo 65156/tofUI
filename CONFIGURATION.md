@@ -20,8 +20,8 @@ tofui plan.json --build-name my-plan --config tofui_config.json
 
 | Preset | Description |
 |---|---|
-| `tofui_maze_embed.json` | Optimized for embedding in Maze UI / iframes (`theme: "maze-auto"`, header/footer suppressed). |
-| `tofui_light.json` | Standalone light theme with all sections visible (`theme: "maze-light"`). |
+| `tofui_maze_embed.json` | Optimized for embedding in Maze UI / iframes (`theme: "auto"`, header/footer suppressed). |
+| `tofui_light.json` | Standalone light theme with all sections visible (`theme: "light"`). |
 
 ### Loading a Bundled Preset via CLI
 
@@ -42,12 +42,12 @@ tofui plan.json --build-name my-plan --config "$PRESET"
 You can set the theme name via the CLI flag `--theme` or inside your config JSON:
 
 ```bash
-tofui plan.json --build-name my-plan --theme maze-auto
+tofui plan.json --build-name my-plan --theme auto
 ```
 
 ```json
 {
-  "theme": "maze-auto"
+  "theme": "auto"
 }
 ```
 
@@ -55,12 +55,14 @@ tofui plan.json --build-name my-plan --theme maze-auto
 
 | Theme Name | Description |
 |---|---|
-| `maze-auto` / `auto` *(default)* | Automatic theme adaptation: listens for Maze UI parent window `postMessage` (`{ type: 'theme', value: 'dark'|'light' }`) and falls back to OS/browser dark mode preference. |
-| `maze-dark` | Fixed Maze dark palette (zinc-950 base). |
-| `maze-light` | Fixed Maze light palette (warm off-white surface, blue accents). |
-| `light` | Legacy tofUI light palette. |
-| `colorful` | v1.5 colors, following light/dark like `maze-auto`. The header and buttons are colored by result: yellow = changes, green = no changes, red = error or failed apply, purple = apply. |
-| `colorful-light` / `colorful-dark` | `colorful`, fixed to one mode. |
+| `auto` *(default)* | Switches between `light` and `dark`: listens for the parent window's `postMessage` (`{ type: 'theme', value: 'dark'\|'light' }`, sent by Maze UI) and falls back to the OS/browser preference. |
+| `light` | White surfaces with green/yellow/red/purple accents. |
+| `dark` | Near-black surfaces with the same accents. |
+| `cream` | Warm off-white surfaces, blue accents and a neutral header. |
+
+In `light` and `dark` the header is tinted by result: yellow = changes, green = no changes, red = error or failed apply, purple = apply.
+
+The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`, `maze-light` → `cream`.
 
 ---
 
@@ -70,7 +72,7 @@ All report colours and radii are CSS custom properties. You can override individ
 
 ```json
 {
-  "theme": "maze-auto",
+  "theme": "auto",
   "theme_overrides": {
     "--bg-page": "#0d1117",
     "--bg-surface": "#161b22",
@@ -86,9 +88,8 @@ All report colours and radii are CSS custom properties. You can override individ
 | `--bg-page` | Page background |
 | `--bg-surface` | Card / panel surface background |
 | `--bg-muted` | Group headers, filter chips, secondary backgrounds |
-| `--bg-header` | Report header bar and footer button background |
-| `--header-fg` | Report header and footer button text |
-| `--state-bg` / `--state-fg` | Result card (no changes, error, apply) background and text |
+| `--bg-header` / `--header-fg` | Report header and footer button background / text |
+| `--header-accent` | Stripe on the left of the header |
 | `--text-primary` | Main body text |
 | `--text-secondary` | Labels and table text |
 | `--text-muted` | Muted column headers, status text |

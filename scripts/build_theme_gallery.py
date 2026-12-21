@@ -53,7 +53,7 @@ states=[("Changes",["plan.json","--stdout-tf-log",R+"has-changes-example.log"],N
 ("Plan error",["--terraform-exit-code","1"],"err.txt"),
 ("Apply",["--apply-mode","--terraform-exit-code","0","--stdout-tf-log","ok.txt"],None),
 ("Apply failed",["--apply-mode","--terraform-exit-code","1","--stdout-tf-log","fail.txt"],None)]
-themes=["colorful-light","colorful-dark","maze-light","maze-dark","light"]
+themes=["light","dark","cream"]
 docs={}
 for s,a,i in states:
     for t in themes:
@@ -67,7 +67,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 20px;padding:10px 14px}nav div{display:f
 button{font:inherit;padding:5px 11px;border:1px solid #57606a;border-radius:6px;background:transparent;color:#fff;cursor:pointer}
 button[aria-pressed=true]{background:#fff;color:#1f2328}iframe{flex:1;border:0;background:#fff}</style>
 <nav><div id="s"></div><div id="t"></div></nav><iframe id="f" title="Report"></iframe><script>
-const D='''+data+''',cur={s:"Changes",t:"colorful-light"};
+const D='''+data+''',cur={s:"Changes",t:"light"};
 function row(k,names){const el=document.getElementById(k);names.forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>{cur[k]=n;show()};el.append(b)})}
 function show(){for(const k of["s","t"])for(const b of document.getElementById(k).children)b.setAttribute("aria-pressed",b.textContent===cur[k]);document.getElementById("f").srcdoc=D[cur.s+"|"+cur.t]}
 row("s",'''+json.dumps([s[0] for s in states])+''');row("t",'''+json.dumps(themes)+''');show();

@@ -149,7 +149,6 @@ token needed.
   with:
     plan-file: plan.json
     log-file: plan.log
-    theme: colorful
 ```
 
 If you use `hashicorp/setup-terraform` or `opentofu/setup-opentofu`, set
@@ -166,13 +165,13 @@ reports and bucket uploads are in [examples.md](examples.md#github-action).
 
 ## Theming & Presets
 
-Themes: `maze-auto` (default), `maze-dark`, `maze-light`, `light`, and `colorful`
-(v1.5 colors, header colored by result) with `colorful-light` / `colorful-dark`.
+Themes: `auto` (default, follows light/dark), `light`, `dark` and `cream`. See them all
+in the [theme gallery](https://65156.github.io/tofUI/theme-gallery-example.html).
 CSS tokens can be overridden.
 
 - **CLI Theme Selection**:
   ```bash
-  tofui plan.json --build-name my-plan --theme maze-dark
+  tofui plan.json --build-name my-plan --theme dark
   ```
 - **Embedding in Maze UI / iframes** using the bundled preset:
   ```bash

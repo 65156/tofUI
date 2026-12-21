@@ -21,7 +21,7 @@ inputs:
     description: "Set to true to build an apply report from log-file"
     default: "false"
   theme:
-    description: "auto, maze-dark, maze-light, light, colorful, colorful-light or colorful-dark"
+    description: "auto (default), light, dark or cream"
   config:
     description: "Path to a tofUI configuration JSON file"
   embed-log:

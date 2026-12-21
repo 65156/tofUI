@@ -637,16 +637,26 @@ Releasing state lock. This may take a few moments...
         self.assertIn("known after apply</em>", html)
         self.assertNotIn("SEKRET", html)
 
-    def test_colorful_theme_follows_status(self):
-        changes = self._run_cli(self.test_plan, "--theme", "colorful")
-        self.assertIn("--bg-header: linear-gradient(135deg, #ffda18", changes)
+    def test_themes(self):
+        changes = self._run_cli(self.test_plan)  # auto
+        self.assertIn("--bg-header: var(--diff-mod-bg)", changes)
         self.assertIn("prefers-color-scheme: dark", changes)
-        none = self._run_cli("--terraform-exit-code", "0", "--theme", "colorful-light")
-        self.assertIn("--bg-header: linear-gradient(135deg, #28a745", none)
+        none = self._run_cli("--terraform-exit-code", "0", "--theme", "light")
+        self.assertIn("--bg-header: var(--diff-add-bg)", none)
         self.assertNotIn("prefers-color-scheme: dark", none)
-        error = self._run_cli("--terraform-exit-code", "1", "--theme", "colorful-dark", stdin="Error: x")
-        self.assertIn("--bg-header: linear-gradient(135deg, #dc3545", error)
-        self.assertNotIn("linear-gradient", self._run_cli(self.test_plan))
+        error = self._run_cli("--terraform-exit-code", "1", "--theme", "dark", stdin="Error: x")
+        self.assertIn("--bg-header: var(--diff-del-bg)", error)
+        cream = self._run_cli(self.test_plan, "--theme", "cream")
+        self.assertIn("--bg-header: var(--bg-muted)", cream)
+
+    def test_theme_names_from_2_0_still_work(self):
+        def css(theme):
+            g = HTMLGenerator()
+            g.config = {"theme": theme}
+            return g._get_theme_vars_css("changes")
+        for old, new in {"maze-auto": "auto", "maze-dark": "dark", "maze-light": "cream"}.items():
+            self.assertEqual(css(old), css(new))
+        self._run_cli(self.test_plan, "--theme", "maze-light")
 
     def test_s3_compatible_endpoint(self):
         args = argparse.Namespace(

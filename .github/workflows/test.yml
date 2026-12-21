@@ -29,7 +29,7 @@ jobs:
         with:
           plan-file: has-changes-example.json
           log-file: has-changes-example.log
-          theme: colorful
+          theme: light
       - name: Check the outputs
         env:
           HTML_FILE: ${{ steps.tofui.outputs.html-file }}

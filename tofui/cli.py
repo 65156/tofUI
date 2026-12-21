@@ -871,15 +871,12 @@ Examples:
 
     parser.add_argument(
         "--theme",
-        choices=["auto", *HTMLGenerator.THEMES],
+        type=lambda name: HTMLGenerator.THEME_ALIASES.get(name, name),
+        choices=list(HTMLGenerator.THEMES),
         help=(
-            "Report colour theme. "
-            "'maze-auto' (default) follows the Maze UI postMessage + OS preference; "
-            "'maze-dark' / 'maze-light' are static Maze-native palettes; "
-            "'light' is the legacy tofUI light palette; "
-            "'colorful' uses the v1.5 colours with a header coloured by result "
-            "(yellow changes, green no changes, red errors, purple apply) and follows "
-            "light/dark like maze-auto; 'colorful-light' / 'colorful-dark' are static. "
+            "Report colour theme. 'auto' (default) switches between 'light' and 'dark' "
+            "with the embedding page (Maze postMessage) or the OS; "
+            "'cream' is a warm off-white palette with blue accents. "
             "Overrides the 'theme' key in the config file."
         )
     )

@@ -116,12 +116,12 @@ class HTMLGenerator:
     # Derived from the Maze UI index.css design tokens where possible so that
     # tofUI looks native inside a Maze iframe (or standalone).
 
-    _PALETTE_MAZE_DARK = {
-        # Surfaces — zinc-950 base (Maze dark)
+    _PALETTE_DARK = {
+        # Surfaces — zinc-950 base, matching Maze dark
         "--bg-page":         "#09090b",   # zinc-950
         "--bg-surface":      "#111113",   # zinc-900-ish
         "--bg-muted":        "#18181b",   # zinc-900
-        "--bg-header":       "#27272a",   # zinc-800 (overlay)
+        "--bg-header":       "var(--bg-muted)",
         # Text
         "--text-primary":    "#fafafa",   # zinc-50
         "--text-secondary":  "#a1a1aa",   # zinc-400
@@ -130,28 +130,26 @@ class HTMLGenerator:
         # Borders
         "--border":          "#2a2a2f",   # Maze border-default
         "--border-strong":   "#52525b",   # zinc-600
-        # Accents (Terraform action colours)
-        "--accent-create":   "#3b82f6",   # blue-500  (Maze --success)
-        "--accent-update":   "#f59e0b",   # amber-500 (Maze --warning)
-        "--accent-delete":   "#ef4444",   # red-500   (Maze --error)
-        "--accent-replace":  "#7c3aed",   # violet-600 (Maze --brand-primary)
-        "--accent-read":     "#52525b",   # zinc-600
-        # Action chips
-        "--chip-create-bg":  "#0c1a2e",   # Maze --success-bg
-        "--chip-create-fg":  "#93c5fd",   # blue-300
-        "--chip-update-bg":  "#1c1000",   # Maze --warning-bg
-        "--chip-update-fg":  "#fcd34d",   # amber-300
-        "--chip-delete-bg":  "#1f0808",   # Maze --error-bg
-        "--chip-delete-fg":  "#fca5a5",   # red-300
-        "--chip-replace-bg": "#1a0a3d",   # Maze --info-bg
-        "--chip-replace-fg": "#c4b5fd",   # violet-300
-        # Diff table rows
-        "--diff-add-bg":     "#0c1a2e",
-        "--diff-add-fg":     "#93c5fd",
-        "--diff-del-bg":     "#1f0808",
-        "--diff-del-fg":     "#fca5a5",
-        "--diff-mod-bg":     "#1c1000",
-        "--diff-mod-fg":     "#fcd34d",
+        # Action accents, chips and diffs — tofUI green/yellow/red/purple
+        "--accent-create":   "#28a745",
+        "--accent-update":   "#ffc107",
+        "--accent-delete":   "#dc3545",
+        "--accent-replace":  "#8957e5",
+        "--accent-read":     "#6c757d",
+        "--chip-create-bg":  "#0f2a18",
+        "--chip-create-fg":  "#7ee2a0",
+        "--chip-update-bg":  "#2e2405",
+        "--chip-update-fg":  "#ffda18",
+        "--chip-delete-bg":  "#331317",
+        "--chip-delete-fg":  "#f5a3ab",
+        "--chip-replace-bg": "#231739",
+        "--chip-replace-fg": "#c9b3f0",
+        "--diff-add-bg":     "#0f2a18",
+        "--diff-add-fg":     "#7ee2a0",
+        "--diff-del-bg":     "#331317",
+        "--diff-del-fg":     "#f5a3ab",
+        "--diff-mod-bg":     "#2e2405",
+        "--diff-mod-fg":     "#ffda18",
         # Terminal
         "--terminal-bg":     "#010409",
         "--terminal-fg":     "#e6edf3",
@@ -163,12 +161,12 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    _PALETTE_MAZE_LIGHT = {
+    _PALETTE_CREAM = {
         # Surfaces — warm cream / off-white (Maze light)
         "--bg-page":         "#f8f7f5",   # warm off-white
         "--bg-surface":      "#ffffff",
         "--bg-muted":        "#f3f2ef",   # light cream
-        "--bg-header":       "#4b5563",   # grey-600
+        "--bg-header":       "var(--bg-muted)",
         # Text
         "--text-primary":    "#18181b",   # zinc-900
         "--text-secondary":  "#52525b",   # zinc-600
@@ -210,13 +208,11 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    # Legacy light palette — kept for backwards compatibility with old configs
-    # that don't specify a theme name.
-    _PALETTE_LIGHT_LEGACY = {
+    _PALETTE_LIGHT = {
         "--bg-page":         "#f8f9fa",
         "--bg-surface":      "#ffffff",
         "--bg-muted":        "#f8f9fa",
-        "--bg-header":       "#4b5563",
+        "--bg-header":       "var(--bg-muted)",
         "--text-primary":    "#212529",
         "--text-secondary":  "#495057",
         "--text-muted":      "#6c757d",
@@ -251,68 +247,42 @@ class HTMLGenerator:
         "--radius-lg":       "10px",
     }
 
-    # v1.5 colours. The light variant is the legacy palette itself; the dark one
-    # puts the same accents on the Maze dark surfaces.
-    _PALETTE_COLORFUL_DARK = {
-        **_PALETTE_MAZE_DARK,
-        "--accent-create":   "#28a745",
-        "--accent-update":   "#ffc107",
-        "--accent-delete":   "#dc3545",
-        "--accent-replace":  "#8957e5",
-        "--accent-read":     "#6c757d",
-        "--chip-create-bg":  "#0f2a18",
-        "--chip-create-fg":  "#7ee2a0",
-        "--chip-update-bg":  "#2e2405",
-        "--chip-update-fg":  "#ffda18",
-        "--chip-delete-bg":  "#331317",
-        "--chip-delete-fg":  "#f5a3ab",
-        "--chip-replace-bg": "#231739",
-        "--chip-replace-fg": "#c9b3f0",
-        "--diff-add-bg":     "#0f2a18",
-        "--diff-add-fg":     "#7ee2a0",
-        "--diff-del-bg":     "#331317",
-        "--diff-del-fg":     "#f5a3ab",
-        "--diff-mod-bg":     "#2e2405",
-        "--diff-mod-fg":     "#ffda18",
-    }
-
-    # Colorful themes only: v1.5 header/button colours, keyed by report status.
+    # Header (background, text, stripe) by report status, in light and dark.
+    # Cream keeps a neutral header.
     _STATUS_COLORS = {
-        "changes":    {"--bg-header": "linear-gradient(135deg, #ffda18 0%, #f4c430 100%)", "--header-fg": "#333333"},
-        "no-changes": {"--bg-header": "linear-gradient(135deg, #28a745 0%, #218838 100%)"},
-        "error":      {"--bg-header": "linear-gradient(135deg, #dc3545 0%, #b02a37 100%)"},
-        "apply":      {"--bg-header": "linear-gradient(135deg, #7b28a7 0%, #542188 100%)"},
+        "changes":    ("--diff-mod-bg", "--diff-mod-fg", "--accent-update"),
+        "no-changes": ("--diff-add-bg", "--diff-add-fg", "--accent-create"),
+        "error":      ("--diff-del-bg", "--diff-del-fg", "--accent-delete"),
+        "apply":      ("--chip-replace-bg", "--chip-replace-fg", "--accent-replace"),
     }
-    # Diff tint used behind the result card for each status.
-    _STATUS_TINT = {"no-changes": "add", "error": "del"}
 
     # theme name → (light palette, dark palette); one of them is None for a static theme.
     THEMES = {
-        "maze-auto":      (_PALETTE_MAZE_LIGHT, _PALETTE_MAZE_DARK),
-        "maze-dark":      (None, _PALETTE_MAZE_DARK),
-        "maze-light":     (_PALETTE_MAZE_LIGHT, None),
-        "light":          (_PALETTE_LIGHT_LEGACY, None),
-        "colorful":       (_PALETTE_LIGHT_LEGACY, _PALETTE_COLORFUL_DARK),
-        "colorful-light": (_PALETTE_LIGHT_LEGACY, None),
-        "colorful-dark":  (None, _PALETTE_COLORFUL_DARK),
+        "auto":  (_PALETTE_LIGHT, _PALETTE_DARK),
+        "light": (_PALETTE_LIGHT, None),
+        "dark":  (None, _PALETTE_DARK),
+        "cream": (_PALETTE_CREAM, None),
     }
+    # 2.0.0 names, still accepted so existing pipelines keep working.
+    THEME_ALIASES = {"maze-auto": "auto", "maze-dark": "dark", "maze-light": "cream"}
 
     def _resolve_theme_name(self) -> str:
-        """Return a THEMES key from config: unknown names and "auto" give maze-auto.
+        """Return a THEMES key from config; unknown names give auto.
 
-        An old-format override dict under "theme" selects the legacy light palette.
+        An old-format override dict under "theme" selects the light palette.
         """
-        raw = self.config.get("theme", "maze-auto")
+        raw = self.config.get("theme", "auto")
         if isinstance(raw, dict):
             return "light"
-        return raw if raw in self.THEMES else "maze-auto"
+        raw = self.THEME_ALIASES.get(raw, raw)
+        return raw if raw in self.THEMES else "auto"
 
     def _get_theme_vars_css(self, status: str) -> str:
         """Emit CSS custom-property blocks for the selected theme.
 
-        status is a _STATUS_COLORS key; only the colorful themes use it.
+        status is a _STATUS_COLORS key and sets the header colour.
 
-        Static themes get a single :root{} block. For auto themes the light
+        Static themes get a single :root{} block. For auto the light
         palette is the :root default and the dark one applies via both
         @media (prefers-color-scheme: dark) and :root[data-theme="dark"], the
         explicit override set from Maze's postMessage (see _get_theme_script).
@@ -321,18 +291,22 @@ class HTMLGenerator:
         light, dark = self.THEMES[theme]
 
         status_colors = {}
-        if theme.startswith("colorful"):
-            status_colors = dict(self._STATUS_COLORS[status])
-            tint = self._STATUS_TINT.get(status)
-            if tint:
-                status_colors["--state-bg"] = f"var(--diff-{tint}-bg)"
-                status_colors["--state-fg"] = f"var(--diff-{tint}-fg)"
+        if theme != "cream":
+            bg, fg, accent = self._STATUS_COLORS[status]
+            status_colors = {
+                "--bg-header": f"var({bg})",
+                "--header-fg": f"var({fg})",
+                "--header-accent": f"var({accent})",
+            }
 
         # Explicit token overrides from config win over everything
         overrides = self.config.get("theme_overrides", {})
         # Backwards-compat: old configs put the dict directly under "theme"
         if isinstance(self.config.get("theme"), dict):
             overrides = {**self.config["theme"], **overrides}
+        # Header text was always white before --header-fg existed
+        if "--bg-header" in overrides:
+            overrides = {"--header-fg": "#fff", **overrides}
 
         def _props(palette: dict) -> str:
             merged = {**palette, **status_colors, **overrides}
@@ -358,7 +332,7 @@ class HTMLGenerator:
 }}"""
 
     def _get_theme_script(self) -> str:
-        """Return inline JS for the auto themes (light and dark palettes) only.
+        """Return inline JS for the auto theme only.
 
         Listens for Maze's postMessage: { type: 'theme', value: 'dark'|'light' }
         and applies it as a data-theme attribute on <html>, which the CSS then
@@ -429,7 +403,7 @@ class HTMLGenerator:
     </head>
     <body>
         <div class="container">
-            {self._generate_header(analysis) if show_header else ''}
+            {self._generate_header(analysis.plan.terraform_version) if show_header else ''}
             {content_body}
             {outputs_section}
             {terminal_section}
@@ -448,14 +422,14 @@ class HTMLGenerator:
     </body>
     </html>"""
     
-    def _generate_header(self, analysis: PlanAnalysis) -> str:
-        """Generate the report header"""
+    def _generate_header(self, terraform_version: Optional[str] = None) -> str:
+        """Generate the report header, shared by every report type"""
         formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
         
         # Build version string only if not default value
         version_str = ""
-        if analysis.plan.terraform_version and analysis.plan.terraform_version != "99.99":
-            version_str = f"<strong>Version:</strong> {html.escape(analysis.plan.terraform_version)} • "
+        if terraform_version and terraform_version != "99.99":
+            version_str = f"<strong>Version:</strong> {html.escape(terraform_version)} • "
         
         return f"""
         <div class="header">
@@ -1167,7 +1141,7 @@ class HTMLGenerator:
 </head>
 <body>
     <div class="container">
-        {self._generate_error_header() if show_header else ''}
+        {self._generate_header() if show_header else ''}
         {self._generate_error_content(processed_errors)}
         {self._generate_footer() if show_footer else ''}
         {self._generate_watermark()}
@@ -1182,17 +1156,6 @@ class HTMLGenerator:
 </html>"""
         
         return html_content
-    
-    def _generate_error_header(self) -> str:
-        """Generate the error report header — neutral, no red gradient."""
-        formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
-        
-        return f"""
-        <div class="header">
-            <div class="plan-name"><strong>{html.escape(self.plan_name)}</strong></div>
-            <div class="meta-info"><strong>Generated:</strong> {formatted_time}</div>
-        </div>
-        """
     
     def _generate_error_content(self, processed_errors: Dict[str, Any]) -> str:
         """Generate the main error content section"""
@@ -1332,7 +1295,7 @@ class HTMLGenerator:
 </head>
 <body>
     <div class="container">
-        {self._generate_apply_header(apply_result) if show_header else ''}
+        {self._generate_header() if show_header else ''}
         {self._generate_apply_content(apply_result)}
         {self._generate_log_section()}
         {self._generate_footer() if show_footer else ''}
@@ -1348,17 +1311,6 @@ class HTMLGenerator:
 </html>"""
         
         return html_content
-    
-    def _generate_apply_header(self, apply_result) -> str:
-        """Generate the apply report header — neutral, no coloured gradient."""
-        formatted_time = self.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
-        
-        return f"""
-        <div class="header">
-            <div class="plan-name"><strong>{html.escape(self.plan_name)}</strong></div>
-            <div class="meta-info"><strong>Generated:</strong> {formatted_time}</div>
-        </div>
-        """
     
     def _generate_apply_content(self, apply_result) -> str:
         """Generate the main apply content section"""
@@ -1610,19 +1562,19 @@ class HTMLGenerator:
         .error-card {
             border: 1px solid var(--border);
             border-left: 4px solid var(--accent-delete);
-            border-radius: var(--radius-md);
-            margin-bottom: 1rem;
+            border-radius: var(--radius-sm);
+            margin-bottom: 0.3rem;
             overflow: hidden;
             background: var(--bg-surface);
         }
 
         .error-card__header {
             display: flex;
-            align-items: baseline;
-            gap: 0.75rem;
-            padding: 0.85rem 1rem;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 34px;
+            padding: 0.45rem 0.7rem;
             background: var(--bg-muted);
-            border-bottom: 1px solid var(--border);
         }
 
         .error-card__index {
@@ -1635,7 +1587,8 @@ class HTMLGenerator:
 
         .error-card__message {
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.9rem;
+            font-size: 0.8rem;
+            font-weight: 500;
             color: var(--text-primary);
             word-break: break-word;
         }
@@ -1644,14 +1597,14 @@ class HTMLGenerator:
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            border-bottom: 1px solid var(--border);
+            padding: 0.35rem 0.7rem;
+            border-top: 1px solid var(--border);
             background: var(--bg-surface);
         }
 
         .error-card__meta {
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: var(--text-muted);
             background: var(--bg-muted);
             padding: 0.1rem 0.4rem;
@@ -1660,9 +1613,9 @@ class HTMLGenerator:
 
         .error-card__trace {
             margin: 0;
-            padding: 1rem;
+            padding: 0.6rem 0.7rem;
             font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             color: var(--terminal-fg);
             background: var(--terminal-bg);
             white-space: pre-wrap;
@@ -1776,10 +1729,18 @@ class HTMLGenerator:
         }
 
         .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.2rem 1rem;
+            margin: 0.6rem 0.6rem 0;
+            padding: 0.6rem 0.8rem;
             background: var(--bg-header);
-            color: var(--header-fg, #fff);
-            padding: 1rem;
-            text-align: center;
+            color: var(--header-fg, var(--text-primary));
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--header-accent, var(--border-strong));
+            border-radius: var(--radius-md);
         }
 
         .known-after-apply {
@@ -1794,24 +1755,22 @@ class HTMLGenerator:
         }
 
         .plan-name {
-            margin: 0;
-            font-size: 1.2rem;
-            font-weight: 300;
-            margin-bottom: 0.3rem;
+            font-size: 1rem;
+            overflow-wrap: anywhere;
         }
 
         .meta-info {
-            opacity: 0.9;
-            font-size: 0.85rem;
-            font-weight: 300;
+            opacity: 0.85;
+            font-size: 0.78rem;
         }
 
         /* State card — shared by no-changes, error, apply summary */
         .state-card {
-            background: var(--state-bg, transparent);
-            padding: 2rem;
+            margin: 0.6rem 0.6rem 0;
+            padding: 1.5rem;
             text-align: center;
-            border-bottom: 1px solid var(--border);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
         }
         .state-card__icon {
             display: flex;
@@ -1827,16 +1786,16 @@ class HTMLGenerator:
             margin: 0 0 0.5rem 0;
             font-size: 1.3rem;
             font-weight: 600;
-            color: var(--state-fg, var(--text-primary));
+            color: var(--text-primary);
         }
         .state-card__body {
             margin: 0;
-            color: var(--state-fg, var(--text-secondary));
+            color: var(--text-secondary);
             font-size: 0.95rem;
         }
         .state-card--nochange .state-card__icon { color: var(--accent-create); }
         .state-card--error   .state-card__icon { color: var(--accent-delete); }
-        .state-card--error .state-card__title  { color: var(--state-fg, var(--accent-delete)); }
+        .state-card--error .state-card__title  { color: var(--accent-delete); }
 
         .summary-stats {
             display: flex;
@@ -2404,7 +2363,8 @@ class HTMLGenerator:
         .footer-buttons { display: flex; gap: 1rem; }
         .footer-btn {
             background: var(--bg-header);
-            color: var(--header-fg, #fff);
+            color: var(--header-fg, var(--text-primary));
+            border: 1px solid var(--border);
             text-decoration: none;
             padding: 0.5rem 1rem;
             border-radius: var(--radius-sm);
