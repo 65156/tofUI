@@ -1179,33 +1179,19 @@ class HTMLGenerator:
         return content
     
     def _generate_errors_section(self, errors: List[Dict[str, str]]) -> str:
-        """Generate the errors section — clean error cards, no emoji."""
+        """Generate the errors section — one line per error; the log has the detail."""
         errors_html = ""
         
         for i, error in enumerate(errors):
-            error_detail = html.escape(error['detail']) if error['detail'] else ""
-            error_message = html.escape(error['message'])
-            file_info = html.escape(error.get('file', ''))
-            resource_info = html.escape(error.get('resource', ''))
-
-            meta_html = ""
-            if file_info:
-                meta_html += f'<span class="error-card__meta">{file_info}</span>'
-            if resource_info:
-                meta_html += f'<span class="error-card__meta">{resource_info}</span>'
-
-            detail_html = ""
-            if error_detail:
-                detail_html = f'<pre class="error-card__trace">{error_detail}</pre>'
+            # Plain (-no-color) output keeps the prefix, boxed output does not
+            message = error['message']
+            if message.startswith('Error: '):
+                message = message[len('Error: '):]
             
             errors_html += f"""
             <div class="error-card">
-                <div class="error-card__header">
-                    <span class="error-card__index">E{i+1}</span>
-                    <span class="error-card__message">{error_message}</span>
-                </div>
-                {f'<div class="error-card__meta-row">{meta_html}</div>' if meta_html else ''}
-                {detail_html}
+                <span class="error-card__index">E{i+1}</span>
+                <span class="error-card__message">{html.escape(message)}</span>
             </div>
             """
         
@@ -1560,25 +1546,20 @@ class HTMLGenerator:
         return """
         /* Error card layout */
         .error-card {
-            border: 1px solid var(--border);
-            border-left: 4px solid var(--accent-delete);
-            border-radius: var(--radius-sm);
-            margin-bottom: 0.3rem;
-            overflow: hidden;
-            background: var(--bg-surface);
-        }
-
-        .error-card__header {
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            min-height: 34px;
+            min-height: 36px;
             padding: 0.45rem 0.7rem;
+            margin-bottom: 0.3rem;
             background: var(--bg-muted);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent-delete);
+            border-radius: var(--radius-sm);
+            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
         }
 
         .error-card__index {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
             font-size: 0.75rem;
             font-weight: 600;
             color: var(--accent-delete);
@@ -1586,44 +1567,10 @@ class HTMLGenerator:
         }
 
         .error-card__message {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
             font-size: 0.8rem;
             font-weight: 500;
             color: var(--text-primary);
-            word-break: break-word;
-        }
-
-        .error-card__meta-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            padding: 0.35rem 0.7rem;
-            border-top: 1px solid var(--border);
-            background: var(--bg-surface);
-        }
-
-        .error-card__meta {
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            background: var(--bg-muted);
-            padding: 0.1rem 0.4rem;
-            border-radius: var(--radius-sm);
-        }
-
-        .error-card__trace {
-            margin: 0;
-            padding: 0.6rem 0.7rem;
-            font-family: 'JetBrains Mono', 'SF Mono', Monaco, Consolas, monospace;
-            font-size: 0.8rem;
-            color: var(--terminal-fg);
-            background: var(--terminal-bg);
-            white-space: pre-wrap;
-            word-break: break-word;
-            overflow-x: auto;
-            max-height: 300px;
-            overflow-y: auto;
-            line-height: 1.45;
+            overflow-wrap: anywhere;
         }
         """
     

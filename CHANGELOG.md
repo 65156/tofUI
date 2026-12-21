@@ -6,7 +6,7 @@
 - Themes are now `auto` (default), `light`, `dark` and `cream`. `light` and `dark` bring back the v1.5 colors, with the header tinted by result. The 2.0.0 names still work: `maze-auto` → `auto`, `maze-dark` → `dark`, `maze-light` → `cream`.
 - `auto` in light mode, including the Maze embed preset, now uses `light` instead of the cream palette.
 - The header and result banner are rounded cards that match the resource rows.
-- Error rows are the same size as output and resource rows.
+- Errors are one line each, the same size as output rows. The full detail is in the log below.
 
 ### Added
 - GitHub Action (`action.yml`): builds a report and uploads it as a workflow artifact that opens in the browser.

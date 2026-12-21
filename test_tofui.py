@@ -621,9 +621,9 @@ Releasing state lock. This may take a few moments...
         for log in (plain, boxed):
             html = self._run_cli("--apply-mode", "--terraform-exit-code", "1", "--stdout-tf-log", "-", stdin=log)
             self.assertIn("Errors (1)", html)
-            self.assertIn("creating DB: no such group</span>", html)
+            self.assertIn('message">creating DB: no such group</span>', html)
             self.assertNotIn("ApplyError(", html)
-        self.assertIn("db.tf:12", html)  # boxed output also carries the location
+            self.assertNotIn("db.tf", html)  # detail stays in the log
 
     def test_outputs_in_no_changes_report(self):
         plan = self._write("p.json", json.dumps({
