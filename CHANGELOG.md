@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+
+### Changed
+- The GitHub Action is named "TofUI for Terraform" for the Marketplace. Workflows need no change.
+
 ## 2.1.0
 
 ### Changed
