@@ -1,4 +1,4 @@
-name: "tofUI Plan Report"
+name: "TofUI for Terraform"
 description: "Turn OpenTofu and Terraform plans and applies into interactive HTML reports"
 author: "65156"
 branding:
